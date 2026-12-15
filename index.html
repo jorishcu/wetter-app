@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mein Wetter</title>
+<meta name="description" content="Live-Wetter für jede Stadt: aktuelle Werte, Stundenvorhersage und 7-Tage-Vorschau. Daten von Open-Meteo.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='30' fill='%23ffc53d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mein Wetter</h1>
+    <form id="search" role="search" autocomplete="off">
+      <input id="q" type="search" placeholder="Stadt suchen …" aria-label="Stadt suchen">
+      <button type="button" id="locate">Mein Standort</button>
+      <div id="results" class="results" hidden></div>
+    </form>
+  </header>
+
+  <div class="cities" id="cities" role="group" aria-label="Meine Städte"></div>
+
+  <section class="hero" aria-live="polite">
+    <svg id="sky" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div class="now">
+      <div class="city" id="city">Lädt …</div>
+      <div class="temp" id="temp"></div>
+      <div class="cond" id="cond"></div>
+      <div class="meta" id="meta"></div>
+    </div>
+  </section>
+
+  <p class="status" id="status"></p>
+
+  <h2>Die nächsten 24 Stunden</h2>
+  <div class="hours" id="hours"></div>
+
+  <h2>Die nächsten 7 Tage</h2>
+  <div class="days" id="days"></div>
+
+  <footer>
+    Wetterdaten: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), u. a. auf Basis von Daten des Deutschen Wetterdienstes.
+    Die Seite aktualisiert sich alle 15 Minuten von selbst.
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
