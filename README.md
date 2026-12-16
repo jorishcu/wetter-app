@@ -36,7 +36,8 @@ Die Seite lässt sich wie eine App auf den Startbildschirm legen (iPhone: Safari
 
 ## Bedienung
 
-- Menüpunkte: Jetzt, Tage, Radar, Verlauf, Check, Info – auf dem Handy auch durch Wischen nach links/rechts.
+- Menüpunkte: Startseite, Tage, Radar, Verlauf, Check, Info – auf dem Handy auch durch Wischen nach links/rechts.
 - „Mein Standort“ zeigt den Namen des Ortsteils (OpenStreetMap/Nominatim), z. B. „HafenCity, Hamburg“.
 - Temperaturbalken sind nach Temperatur eingefärbt (blau kalt, fast weiß um 0°, gelb mild, orange um 20°, rot ab 30°).
 - Startseite selbst bauen: Zahnrad oben rechts – Bausteine an/aus (+/−) und Reihenfolge (↑/↓): Regen-Kurzmeldung, Kurz gesagt, 24 Stunden, kleines Regenradar, Temperatur- und Regen-Kurve, 7 Tage, UV-Index, genauestes Modell. Gespeichert nur auf dem eigenen Gerät.
+- Design selbst wählen (Zahnrad → Design): Akzentfarbe, hell/dunkel, Hintergrund, durchsichtige Kästen, Rahmen, Ecken, Schriftgröße, Schriftart, Bewegung. `design.js` wendet die gespeicherte Wahl schon vor dem Zeichnen an.

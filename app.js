@@ -76,7 +76,7 @@ app: {
 
   // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
   // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
-  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox", "blocks", "cfg"].some(id => !$(id))) {
+  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox", "blocks", "cfg", "dz"].some(id => !$(id))) {
     let tried = false;
     try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
     if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
@@ -1263,6 +1263,54 @@ app: {
     layout = DEFAULT_LAYOUT.map(x => ({ ...x }));
     save("wetter-start", layout);
     renderCfg(); applyLayout();
+  });
+
+  // ---------- Design ----------
+  let design = Object.assign({}, window.DESIGN_DEFAULT, load("wetter-design", {}));
+  const COLORS = [["#2f7fd0", "Blau"], ["#0f9bb3", "Türkis"], ["#2e9e5b", "Grün"], ["#7b5cd6", "Lila"], ["#d9468f", "Pink"],
+    ["#e8590c", "Orange"], ["#d33a2c", "Rot"], ["#5f6b7a", "Grau"]];
+  const DOPTS = [
+    ["theme", "Hell oder dunkel", [["auto", "Wie das Handy"], ["light", "Hell"], ["dark", "Dunkel"]]],
+    ["bg", "Hintergrund", [["plain", "Einfarbig"], ["grad", "Farbverlauf"], ["sunset", "Abendrot"], ["night", "Nachthimmel"]]],
+    ["cards", "Kästen", [["solid", "Deckend"], ["glass", "Durchsichtig"]]],
+    ["border", "Rahmen", [["on", "Mit Rahmen"], ["off", "Ohne Rahmen"]]],
+    ["r", "Ecken", [[0, "Eckig"], [0.45, "Leicht rund"], [1, "Rund"], [1.7, "Sehr rund"]]],
+    ["fs", "Schriftgröße", [[0.9, "Klein"], [1, "Normal"], [1.12, "Groß"], [1.25, "Sehr groß"]]],
+    ["font", "Schriftart", [["modern", "Modern"], ["rund", "Rund"], ["schlicht", "Schlicht"], ["klassisch", "Klassisch"]]],
+    ["motion", "Bewegung (ziehende Wolken, Übergänge)", [["on", "An"], ["off", "Aus"]]]
+  ];
+  function renderDesign() {
+    $("dz").innerHTML =
+      `<div class="row"><b>Akzentfarbe</b><div class="swatches">${COLORS.map(([c, n]) =>
+        `<button type="button" data-accent="${c}" style="--sw:${c}" aria-label="${n}" title="${n}" aria-pressed="${design.accent === c}"></button>`).join("")}</div></div>` +
+      DOPTS.map(([k, title, opts]) => `<div class="row"><b>${title}</b><div class="seg" role="group" aria-label="${title}">` +
+        opts.map(([v, n]) => `<button type="button" data-dk="${k}" data-dv="${v}" aria-pressed="${String(design[k]) === String(v)}"${k === "font" ? ` style="font-family:${window.FONTS[v]}"` : ""}>${n}</button>`).join("") +
+        `</div></div>`).join("") +
+      `<div class="row"><b>Vorschau</b><div class="preview"><i></i><span>So sehen Kästen, Ecken und Schrift jetzt aus.</span></div></div>`;
+  }
+  function setDesign(patch) {
+    design = window.applyDesign(Object.assign(design, patch));
+    save("wetter-design", design);
+    renderDesign();
+    if (data) { drawChart(); renderHome(); }
+    if (radar.map) radar.map.invalidateSize();
+  }
+  $("dz").addEventListener("click", e => {
+    const a = e.target.closest("[data-accent]"), o = e.target.closest("[data-dk]");
+    if (a) setDesign({ accent: a.dataset.accent });
+    else if (o) { const k = o.dataset.dk, v = o.dataset.dv; setDesign({ [k]: k === "r" || k === "fs" ? +v : v }); }
+    else return;
+    const again = a ? $("dz").querySelector(`[data-accent="${a.dataset.accent}"]`) : $("dz").querySelector(`[data-dk="${o.dataset.dk}"][data-dv="${o.dataset.dv}"]`);
+    if (again) again.focus();
+  });
+  $("designReset").addEventListener("click", () => { design = { ...window.DESIGN_DEFAULT }; setDesign({}); });
+  $("cfgTabs").addEventListener("click", e => {
+    const b = e.target.closest("[data-tab]");
+    if (!b) return;
+    document.querySelectorAll("#cfgTabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("paneStart").hidden = b.dataset.tab !== "start";
+    $("paneDesign").hidden = b.dataset.tab !== "design";
+    if (b.dataset.tab === "design") renderDesign();
   });
 
   function renderHome() {

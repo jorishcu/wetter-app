@@ -15,13 +15,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<script src="design.js?v=1"></script>
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="toprow"><h1>Mein Wetter</h1>
-      <button type="button" class="gear" id="cfgBtn" aria-label="Startseite einstellen" title="Startseite einstellen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button type="button" class="gear" id="cfgBtn" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
     <form id="search" role="search" autocomplete="off">
       <input id="q" type="search" placeholder="Stadt suchen …" aria-label="Stadt suchen">
@@ -33,7 +34,7 @@
   <div class="cities" id="cities" role="group" aria-label="Meine Städte"></div>
 
   <nav class="nav" id="nav" aria-label="Bereiche">
-    <a href="#jetzt" data-view="jetzt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Jetzt</a>
+    <a href="#jetzt" data-view="jetzt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Startseite</a>
     <a href="#tage" data-view="tage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Tage</a>
     <a href="#radar" data-view="radar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Radar</a>
     <a href="#verlauf" data-view="verlauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg>Verlauf</a>
@@ -251,12 +252,23 @@
 </div>
 <dialog id="cfg" aria-labelledby="cfgTitle">
   <div class="dlghead">
-    <h2 id="cfgTitle">Startseite einstellen</h2>
+    <h2 id="cfgTitle">Einstellungen</h2>
     <button type="button" id="cfgClose" aria-label="Schließen">✕</button>
   </div>
-  <p class="hint">Mit <b>+</b> und <b>−</b> zeigst oder versteckst du einen Baustein, mit den Pfeilen änderst du die Reihenfolge. Das große Wetterbild bleibt immer oben. Gespeichert wird nur auf diesem Gerät.</p>
-  <ol class="cfglist" id="cfgList"></ol>
-  <button type="button" class="cfgreset" id="cfgReset">Zurücksetzen</button>
+  <div class="seg cfgtabs" id="cfgTabs" role="group" aria-label="Bereich wählen">
+    <button type="button" data-tab="start" aria-pressed="true">Startseite</button>
+    <button type="button" data-tab="design" aria-pressed="false">Design</button>
+  </div>
+  <div id="paneStart">
+    <p class="hint">Mit <b>+</b> und <b>−</b> zeigst oder versteckst du einen Baustein, mit den Pfeilen änderst du die Reihenfolge. Das große Wetterbild bleibt immer oben.</p>
+    <ol class="cfglist" id="cfgList"></ol>
+    <button type="button" class="cfgreset" id="cfgReset">Startseite zurücksetzen</button>
+  </div>
+  <div id="paneDesign" hidden>
+    <p class="hint">Alles wirkt sofort. Gespeichert wird nur auf diesem Gerät – jeder kann sich seine App selbst gestalten.</p>
+    <div class="dz" id="dz"></div>
+    <button type="button" class="cfgreset" id="designReset">Design zurücksetzen</button>
+  </div>
 </dialog>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
@@ -266,7 +278,7 @@
   </div>
   <div id="dlgBody"></div>
 </dialog>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>
