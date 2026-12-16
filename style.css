@@ -68,8 +68,71 @@ h2 { font-size: 18px; margin: 24px 0 10px; }
 footer { color: var(--soft); font-size: 14px; margin: 24px 0 32px; }
 
 @media (max-width: 480px) {
-  .d { grid-template-columns: minmax(0, 4.6em) 36px 2.6em minmax(0, 1fr) 2.6em; gap: 8px; }
+  .d { grid-template-columns: minmax(0, 6.6em) 32px 2.4em minmax(0, 1fr) 2.4em; gap: 8px; }
+  .d svg { width: 32px; height: 32px; }
 }
 @keyframes drift { to { transform: translateX(40px); } }
 .drift { animation: drift 9s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* ---------- Modellvergleich ---------- */
+.hint { color: var(--soft); font-size: 14px; margin: -4px 0 10px; }
+.dots { letter-spacing: 1px; }
+.h .sp { display: block; color: var(--soft); font-size: 13px; }
+
+.chartbox { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 12px 12px 4px; }
+#chart { display: block; width: 100%; height: 240px; touch-action: pan-y; }
+#chart .grid { stroke: var(--line); }
+#chart .midnight { stroke: var(--soft); stroke-dasharray: 3 4; opacity: .6; }
+#chart .ax { fill: var(--soft); font-size: 12px; }
+#chart .day { font-weight: 600; fill: var(--ink); }
+#chart .band { fill: var(--blue); opacity: .16; }
+#chart .ml { fill: none; stroke: var(--soft); stroke-width: 1.2; opacity: .55; }
+#chart .ml.hot { stroke: #e8590c; stroke-width: 2.5; opacity: 1; }
+#chart .cons { fill: none; stroke: var(--blue); stroke-width: 3.5; stroke-linejoin: round; }
+#chart .tag { fill: #e8590c; font-size: 13px; font-weight: 600; }
+#chart .cursor { stroke: var(--ink); stroke-width: 1; opacity: .5; }
+.readout { font-size: 14px; color: var(--soft); margin: 6px 4px 8px; min-height: 42px; }
+.readout b { color: var(--ink); }
+.key { white-space: nowrap; margin-right: 10px; }
+.key i { display: inline-block; width: 16px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.kc { background: var(--blue); } .kb { background: var(--blue); opacity: .25; height: 10px !important; } .km { background: var(--soft); opacity: .6; height: 2px !important; }
+
+button.d { width: 100%; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; min-height: 0; padding: 10px 6px; text-align: left; cursor: pointer; }
+button.d:last-child { border-bottom: 0; }
+button.d[aria-pressed=true] { background: light-dark(#e3f0fc, #1a3a60); border-radius: 12px; }
+.dn { line-height: 1.3; }
+.ag { display: block; font-size: 13px; color: var(--soft); }
+.track .band { background: var(--blue); opacity: .22; }
+.track .core { background: linear-gradient(90deg, #6fb6ff, var(--sun)); }
+
+.modelbox { margin-top: 8px; }
+.verdict { font-size: 17px; max-width: 70ch; margin: 0 0 12px; }
+.models + .hint { margin-top: 8px; }
+.models { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 4px 12px; }
+.m { display: grid; grid-template-columns: minmax(0, 11em) 32px 2.6em minmax(0, 1fr) 2.6em 5.2em; gap: 10px; align-items: center; padding: 10px 6px; border-bottom: 1px solid var(--line); border-radius: 12px; }
+.m:last-child { border-bottom: 0; }
+.m[data-m] { cursor: pointer; }
+.m[data-m]:focus-visible { outline: 3px solid var(--sun); }
+.m.hot { background: light-dark(#fff0e6, #3a2416); }
+.m.hot b { color: #e8590c; }
+.m.cons { background: light-dark(#e3f0fc, #1a3a60); }
+.m svg { width: 32px; height: 32px; }
+.mn b { display: block; line-height: 1.2; }
+.mn small { display: block; color: var(--soft); font-size: 13px; line-height: 1.3; }
+.m .lo { color: var(--soft); text-align: right; } .m .hi { font-weight: 600; }
+.mm { color: var(--blue); font-size: 14px; text-align: right; }
+.m.none { grid-template-columns: minmax(0, 11em) minmax(0, 1fr); }
+.nd { color: var(--soft); font-size: 14px; }
+
+.how { margin-top: 8px; }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; counter-reset: s; }
+.steps li { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; font-size: 15px; }
+.steps b { display: block; margin-bottom: 4px; font-size: 16px; }
+
+@media (max-width: 600px) {
+  .m { grid-template-columns: minmax(0, 1fr) 28px 2.4em minmax(0, 5em) 2.4em; gap: 8px; }
+  .m .mm { grid-column: 1; grid-row: 2; text-align: left; margin-top: -6px; }
+  .m svg { width: 28px; height: 28px; }
+  .m.none { grid-template-columns: minmax(0, 1fr); }
+}

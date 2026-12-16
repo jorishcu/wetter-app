@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mein Wetter</title>
-<meta name="description" content="Live-Wetter für jede Stadt: aktuelle Werte, Stundenvorhersage und 7-Tage-Vorschau. Daten von Open-Meteo.">
+<meta name="description" content="Live-Wetter für jede Stadt: sechs Wettermodelle im Vergleich, daraus eine gemeinsame Vorhersage und wie einig sich die Modelle sind.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='30' fill='%23ffc53d'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,13 +37,38 @@
   <p class="status" id="status"></p>
 
   <h2>Die nächsten 24 Stunden</h2>
+  <p class="hint">Große Zahl: gemeinsame Vorhersage. Darunter: von wo bis wo die Modelle liegen.</p>
   <div class="hours" id="hours"></div>
 
+  <h2>Temperatur der nächsten 48 Stunden</h2>
+  <div class="chartbox">
+    <svg id="chart" role="img" aria-label="Temperaturverlauf aller Wettermodelle der nächsten 48 Stunden"></svg>
+    <p class="readout" id="readout">Fahr mit dem Finger oder der Maus über die Kurve. <span class="key"><i class="kc"></i>gemeinsame Vorhersage</span> <span class="key"><i class="kb"></i>Spanne der Modelle</span> <span class="key"><i class="km"></i>einzelne Modelle</span></p>
+  </div>
+
   <h2>Die nächsten 7 Tage</h2>
+  <p class="hint">Tipp einen Tag an, um zu sehen, was jedes Modell sagt.</p>
   <div class="days" id="days"></div>
 
+  <section class="modelbox" id="modelbox">
+    <h2 id="mtitle">Was die Modelle sagen</h2>
+    <p class="verdict" id="verdict"></p>
+    <div class="models" id="models"></div>
+    <p class="hint">Tipp ein Modell an, um seine Linie in der Temperaturkurve hervorzuheben.</p>
+  </section>
+
+  <section class="how">
+    <h2>So entsteht die Vorhersage</h2>
+    <ol class="steps">
+      <li><b>Sechs Modelle fragen.</b> Wetterdienste aus Deutschland, Europa, den USA, Frankreich, Großbritannien und Kanada rechnen jeder mit einem eigenen Computermodell.</li>
+      <li><b>Den Mittelwert nehmen.</b> Die App nimmt den Median, also den Wert in der Mitte. Ein einzelnes Modell, das völlig daneben liegt, verfälscht so das Ergebnis nicht.</li>
+      <li><b>Einigkeit messen.</b> Liegen die Modelle höchstens 1,5° auseinander, ist die Einigkeit hoch, bis 3° mittel, darüber gering. Je höher, desto verlässlicher die Vorhersage.</li>
+      <li><b>Regen abstimmen.</b> Bei Regen zählt die App, wie viele Modelle welchen erwarten – „5/6 Regen“ heißt: fünf von sechs Modellen sagen Regen.</li>
+    </ol>
+  </section>
+
   <footer>
-    Wetterdaten: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), u. a. auf Basis von Daten des Deutschen Wetterdienstes.
+    Wetterdaten: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0) mit Modellen von DWD, EZMW, NOAA, Météo-France, Met Office und Environment Canada.
     Die Seite aktualisiert sich alle 15 Minuten von selbst.
   </footer>
 </div>
