@@ -1,6 +1,6 @@
 // Mein Wetter – vergleicht sechs Wettermodelle und 122 Ensemble-Läufe (über Open-Meteo, kostenlos)
 // und bildet daraus eine gemeinsame Vorhersage, die Einigkeit der Modelle und Regenwahrscheinlichkeiten.
-{
+app: {
   const API = "https://api.open-meteo.com/v1/forecast";
   const ENS = "https://ensemble-api.open-meteo.com/v1/ensemble";
   const GEO = "https://geocoding-api.open-meteo.com/v1/search";
@@ -73,6 +73,16 @@
   const WDL = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
   const $ = id => document.getElementById(id);
+
+  // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
+  // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
+  if (["tabs", "spanBox", "report", "dlg"].some(id => !$(id))) {
+    let tried = false;
+    try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
+    if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
+      .then(() => location.reload());
+    break app;
+  }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const r = n => Math.round(n);
   const num = (n, d = 1) => n.toLocaleString("de-DE", { maximumFractionDigits: d });
