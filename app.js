@@ -1269,24 +1269,26 @@ app: {
   let design = Object.assign({}, window.DESIGN_DEFAULT, load("wetter-design", {}));
   const COLORS = [["#2f7fd0", "Blau"], ["#0f9bb3", "Türkis"], ["#2e9e5b", "Grün"], ["#7b5cd6", "Lila"], ["#d9468f", "Pink"],
     ["#e8590c", "Orange"], ["#d33a2c", "Rot"], ["#5f6b7a", "Grau"]];
-  const DOPTS = [
-    ["theme", "Hell oder dunkel", [["auto", "Wie das Handy"], ["light", "Hell"], ["dark", "Dunkel"]]],
-    ["bg", "Hintergrund", [["plain", "Einfarbig"], ["grad", "Farbverlauf"], ["sunset", "Abendrot"], ["night", "Nachthimmel"]]],
+  // [Schlüssel, Überschrift, Auswahl] – halbe Breite, je zwei nebeneinander
+  const DHALF = [
+    ["theme", "Hell oder dunkel", [["auto", "Auto"], ["light", "Hell"], ["dark", "Dunkel"]]],
     ["cards", "Kästen", [["solid", "Deckend"], ["glass", "Durchsichtig"]]],
-    ["border", "Rahmen", [["on", "Mit Rahmen"], ["off", "Ohne Rahmen"]]],
-    ["r", "Ecken", [[0, "Eckig"], [0.45, "Leicht rund"], [1, "Rund"], [1.7, "Sehr rund"]]],
-    ["fs", "Schriftgröße", [[0.9, "Klein"], [1, "Normal"], [1.12, "Groß"], [1.25, "Sehr groß"]]],
-    ["font", "Schriftart", [["modern", "Modern"], ["rund", "Rund"], ["schlicht", "Schlicht"], ["klassisch", "Klassisch"]]],
-    ["motion", "Bewegung (ziehende Wolken, Übergänge)", [["on", "An"], ["off", "Aus"]]]
+    ["r", "Ecken", [[0, "Eckig"], [1, "Rund"]]],
+    ["motion", "Bewegung", [["on", "An"], ["off", "Aus"]]],
+    ["fs", "Schriftgröße", [[0.9, "Klein"], [1, "Normal"], [1.15, "Groß"]]],
+    ["font", "Schriftart", [["modern", "Modern"], ["klassisch", "Klassisch"]]]
   ];
+  const BGS = [["plain", "Einfarbig"], ["grad", "Verlauf"], ["sunset", "Abendrot"], ["night", "Nacht"]];
   function renderDesign() {
+    const seg = (k, opts) => `<div class="seg" role="group">` + opts.map(([v, n]) =>
+      `<button type="button" data-dk="${k}" data-dv="${v}" aria-pressed="${String(design[k]) === String(v)}"` +
+      (k === "font" ? ` style="font-family:${window.FONTS[v]}"` : k === "fs" ? ` style="font-size:${13.5 * v}px"` : "") + `>${n}</button>`).join("") + `</div>`;
     $("dz").innerHTML =
-      `<div class="row"><b>Akzentfarbe</b><div class="swatches">${COLORS.map(([c, n]) =>
+      `<div class="row full"><b>Akzentfarbe</b><div class="swatches">${COLORS.map(([c, n]) =>
         `<button type="button" data-accent="${c}" style="--sw:${c}" aria-label="${n}" title="${n}" aria-pressed="${design.accent === c}"></button>`).join("")}</div></div>` +
-      DOPTS.map(([k, title, opts]) => `<div class="row"><b>${title}</b><div class="seg" role="group" aria-label="${title}">` +
-        opts.map(([v, n]) => `<button type="button" data-dk="${k}" data-dv="${v}" aria-pressed="${String(design[k]) === String(v)}"${k === "font" ? ` style="font-family:${window.FONTS[v]}"` : ""}>${n}</button>`).join("") +
-        `</div></div>`).join("") +
-      `<div class="row"><b>Vorschau</b><div class="preview"><i></i><span>So sehen Kästen, Ecken und Schrift jetzt aus.</span></div></div>`;
+      `<div class="row full"><b>Hintergrund</b><div class="bgtiles" role="group" aria-label="Hintergrund">${BGS.map(([v, n]) =>
+        `<button type="button" data-dk="bg" data-dv="${v}" aria-pressed="${design.bg === v}"><i class="bgt-${v}"></i>${n}</button>`).join("")}</div></div>` +
+      DHALF.map(([k, title, opts]) => `<div class="row"><b>${title}</b>${seg(k, opts)}</div>`).join("");
   }
   function setDesign(patch) {
     design = window.applyDesign(Object.assign(design, patch));
