@@ -1,20 +1,35 @@
-// Mein Wetter – vergleicht sechs Wettermodelle (über Open-Meteo, kostenlos)
-// und bildet daraus eine gemeinsame Vorhersage plus "Einigkeit" der Modelle.
+// Mein Wetter – vergleicht sechs Wettermodelle und 122 Ensemble-Läufe (über Open-Meteo, kostenlos)
+// und bildet daraus eine gemeinsame Vorhersage, die Einigkeit der Modelle und Regenwahrscheinlichkeiten.
 {
   const API = "https://api.open-meteo.com/v1/forecast";
+  const ENS = "https://ensemble-api.open-meteo.com/v1/ensemble";
   const GEO = "https://geocoding-api.open-meteo.com/v1/search";
   const REFRESH_MIN = 15;
+  const DAYS_MAX = 14;
 
-  // Die Wettermodelle, die verglichen werden
+  // Die Wettermodelle, die verglichen werden.
+  // weight: wie stark das Modell in die gemeinsame Vorhersage eingeht ("eu" = nur in Europa stärker)
   const MODELS = [
-    { id: "icon_seamless",        name: "ICON",       org: "Deutscher Wetterdienst" },
-    { id: "ecmwf_ifs025",         name: "ECMWF",      org: "Europäisches Zentrum (EZMW)" },
-    { id: "gfs_seamless",         name: "GFS",        org: "US-Wetterdienst (NOAA)" },
-    { id: "meteofrance_seamless", name: "ARPEGE",     org: "Météo-France" },
-    { id: "ukmo_seamless",        name: "UKMO",       org: "Met Office, Großbritannien" },
-    { id: "gem_seamless",         name: "GEM",        org: "Wetterdienst Kanada" }
+    { id: "icon_seamless", name: "ICON", org: "Deutscher Wetterdienst", weight: 1.5, eu: true,
+      about: "Das Modell des Deutschen Wetterdienstes. Über Deutschland rechnet es mit einem sehr feinen Raster von etwa 2 km und erkennt dadurch Schauer und Gewitter oft besonders gut. Es rechnet etwa 7 Tage voraus." },
+    { id: "ecmwf_ifs025", name: "ECMWF", org: "Europäisches Zentrum (EZMW)", weight: 1.5,
+      about: "Das Modell des Europäischen Zentrums für mittelfristige Wettervorhersage in Reading. Es gilt seit Jahren als eines der genauesten Modelle der Welt, vor allem für mehrere Tage im Voraus. Es rechnet 15 Tage voraus." },
+    { id: "gfs_seamless", name: "GFS", org: "US-Wetterdienst (NOAA)", weight: 1,
+      about: "Das globale Modell des US-Wetterdienstes. Es wird viermal am Tag neu gerechnet und reicht 16 Tage weit. Über Europa ist es etwas gröber als ICON und ECMWF." },
+    { id: "meteofrance_seamless", name: "ARPEGE", org: "Météo-France", weight: 1,
+      about: "Die Modelle des französischen Wetterdienstes (ARPEGE und das feine AROME). Rund um Frankreich sehr detailliert, rechnet aber nur etwa 4 Tage voraus." },
+    { id: "ukmo_seamless", name: "UKMO", org: "Met Office, Großbritannien", weight: 1,
+      about: "Das Modell des britischen Wetterdienstes. Weltweit eines der besseren Modelle, rechnet etwa 6 bis 7 Tage voraus." },
+    { id: "gem_seamless", name: "GEM", org: "Wetterdienst Kanada", weight: 1,
+      about: "Das Modell des kanadischen Wetterdienstes. Rechnet etwa 10 Tage voraus und liegt bei Regenmengen manchmal etwas höher als die anderen." }
   ];
-  const RAIN_DAY = 0.5;  // ab so viel mm am Tag zählt ein Modell "Regen"
+  // Ensembles: dasselbe Modell viele Male mit leicht veränderten Startwerten
+  const ENS_MODELS = [
+    { id: "icon_seamless", key: "icon_seamless_eps", name: "ICON" },
+    { id: "ecmwf_ifs025", key: "ecmwf_ifs025_ensemble", name: "ECMWF" },
+    { id: "gfs_seamless", key: "ncep_gefs_seamless", name: "GFS" }
+  ];
+  const RAIN_DAY = 0.5;  // ab so viel mm am Tag zählt es als "Regen"
   const RAIN_HOUR = 0.1; // ab so viel mm pro Stunde
 
   // Städte, die beim ersten Besuch in der Liste stehen
@@ -61,24 +76,41 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const r = n => Math.round(n);
   const num = (n, d = 1) => n.toLocaleString("de-DE", { maximumFractionDigits: d });
+  const dayName = (d, i) => i === 0 ? "Heute" : i === 1 ? "Morgen" : WDL[d.date.getDay()];
+  const dayShort = (d, i) => i === 0 ? "Heute" : WD[d.date.getDay()] + ", " + d.date.getDate() + ".";
 
   // ---------- Statistik ----------
-  const median = a => {
-    const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
-    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  // gewichteter Median: der Wert in der Mitte, wenn man jedes Modell nach seinem Gewicht zählt
+  function wmedian(vals, ws) {
+    const a = vals.map((v, i) => [v, ws ? ws[i] : 1]).sort((x, y) => x[0] - y[0]);
+    const total = a.reduce((s, x) => s + x[1], 0);
+    let acc = 0;
+    for (let i = 0; i < a.length; i++) {
+      acc += a[i][1];
+      if (acc > total / 2) return a[i][0];
+      if (acc === total / 2) return (a[i][0] + a[i + 1][0]) / 2;
+    }
+    return a[a.length - 1][0];
+  }
+  const pct = (vals, p) => {
+    const s = [...vals].sort((x, y) => x - y), i = (s.length - 1) * p, lo = Math.floor(i);
+    return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo);
   };
-  // Wetterlage, die die meisten Modelle vorhersagen (bei Gleichstand die heftigere)
-  function vote(codes) {
+  // Wetterlage, die die (gewichtet) meisten Modelle vorhersagen; bei Gleichstand die heftigere
+  function vote(items) {
     const count = {};
-    codes.forEach(c => { const k = kind(c); count[k] = (count[k] || 0) + 1; });
+    items.forEach(x => { const k = kind(x.code); count[k] = (count[k] || 0) + x.w; });
     const k = Object.keys(count).sort((a, b) => count[b] - count[a] || SEVERITY.indexOf(b) - SEVERITY.indexOf(a))[0];
-    const same = codes.filter(c => kind(c) === k);
-    const code = median(same); // typischer Code dieser Art
-    return { k, code: same.reduce((best, c) => Math.abs(c - code) < Math.abs(best - code) ? c : best, same[0]) };
+    const same = items.filter(x => kind(x.code) === k).map(x => x.code);
+    const mid = wmedian(same);
+    return { k, code: same.reduce((best, c) => Math.abs(c - mid) < Math.abs(best - mid) ? c : best, same[0]) };
   }
   // Wie einig sind sich die Modelle? (Spanne der Temperaturen in Grad)
   const agree = spread => spread <= 1.5 ? { t: "hoch", n: 3 } : spread <= 3 ? { t: "mittel", n: 2 } : { t: "gering", n: 1 };
+  // bei den Ensembles ist die Spanne (10 bis 90 %) von Natur aus größer
+  const agreeEns = spread => spread <= 2.5 ? { t: "hoch", n: 3 } : spread <= 5 ? { t: "mittel", n: 2 } : { t: "gering", n: 1 };
   const dots = n => "●".repeat(n) + "○".repeat(3 - n);
+  const inEurope = c => c.lat > 34 && c.lat < 72 && c.lon > -25 && c.lon < 45;
 
   // ---------- gespeicherte Einstellungen ----------
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -86,6 +118,8 @@
   let cities = load("wetter-staedte", START);
   if (!Array.isArray(cities) || !cities.length) cities = START.slice();
   let cur = Math.max(0, Math.min(load("wetter-auswahl", 0), cities.length - 1));
+  let span = load("wetter-tage", 7) === 14 ? 14 : 7;
+  let chartMode = load("wetter-kurve", "temp") === "rain" ? "rain" : "temp";
 
   // ---------- Zeichnungen ----------
   const sunG = (x, y, s) => `<g><circle cx="${x}" cy="${y}" r="${s * 1.5}" fill="#ffc53d" opacity=".25"/><circle cx="${x}" cy="${y}" r="${s}" fill="#ffc53d"/><path d="M${x - s * .55} ${y + s * .35}a${s} ${s} 0 0 0 ${s * 1.3} ${s * .4}" stroke="#fff3c4" stroke-width="${s * .12}" fill="none" stroke-linecap="round"/></g>`;
@@ -134,74 +168,176 @@
       <rect width="800" height="400" fill="url(#v)"/>`;
   }
 
-  // ---------- Daten holen und zusammenführen ----------
-  async function getWeather(c) {
-    const p = new URLSearchParams({
-      latitude: c.lat, longitude: c.lon, timezone: "auto", forecast_days: 7,
-      models: MODELS.map(m => m.id).join(","),
-      current: "apparent_temperature,is_day,wind_speed_10m,relative_humidity_2m",
-      hourly: "temperature_2m,precipitation,weather_code,is_day",
-      daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum"
-    });
-    const res = await fetch(API + "?" + p);
+  // ---------- Daten holen ----------
+  async function getJSON(url) {
+    const res = await fetch(url);
     if (res.status === 429) throw new Error("limit");
     if (!res.ok) throw new Error("Wetterdienst antwortet nicht (" + res.status + ")");
-    return combine(await res.json());
+    return res.json();
   }
 
+  const getModels = c => getJSON(API + "?" + new URLSearchParams({
+    latitude: c.lat, longitude: c.lon, timezone: "auto", forecast_days: DAYS_MAX,
+    models: MODELS.map(m => m.id).join(","),
+    current: "apparent_temperature,is_day,wind_speed_10m,relative_humidity_2m",
+    hourly: "temperature_2m,precipitation,weather_code,is_day",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,sunshine_duration"
+  }));
+
+  const getEnsemble = c => getJSON(ENS + "?" + new URLSearchParams({
+    latitude: c.lat, longitude: c.lon, timezone: "auto", forecast_days: DAYS_MAX,
+    models: ENS_MODELS.map(m => m.id).join(","),
+    hourly: "precipitation",
+    daily: "precipitation_sum,temperature_2m_max,temperature_2m_min"
+  }));
+
+  // ---------- Daten zusammenführen ----------
   // Werte eines Modells holen (Open-Meteo hängt den Modellnamen an: temperature_2m_icon_seamless)
   const series = (block, v, m) => block[v + "_" + m.id] || [];
 
-  function combine(raw) {
+  function combine(raw, city) {
     const H = raw.hourly, D = raw.daily;
+    const W = MODELS.map(m => m.eu && !inEurope(city) ? 1 : m.weight);
     const nowKey = (raw.current?.time || "").slice(0, 13);
     const start = Math.max(0, H.time.findIndex(t => t.slice(0, 13) >= nowKey));
     const isDay = series(H, "is_day", MODELS[0]).length ? series(H, "is_day", MODELS[0]) : H.is_day || [];
 
     const hours = H.time.map((t, i) => {
-      const per = MODELS.map(m => ({
+      const per = MODELS.map((m, mi) => ({
         temp: series(H, "temperature_2m", m)[i],
         rain: series(H, "precipitation", m)[i],
-        code: series(H, "weather_code", m)[i]
+        code: series(H, "weather_code", m)[i], w: W[mi]
       }));
       const ok = per.filter(x => x.temp != null);
       if (!ok.length) return null;
-      const temps = ok.map(x => x.temp), v = vote(ok.filter(x => x.code != null).map(x => x.code));
+      const temps = ok.map(x => x.temp), rains = ok.map(x => x.rain || 0), ws = ok.map(x => x.w);
+      const v = vote(ok.filter(x => x.code != null));
       return {
         t, per, n: ok.length,
-        temp: median(temps), min: Math.min(...temps), max: Math.max(...temps),
-        wet: ok.filter(x => (x.rain || 0) >= RAIN_HOUR).length,
-        k: v.k, code: v.code, night: isDay[i] === 0
+        temp: wmedian(temps, ws), min: Math.min(...temps), max: Math.max(...temps),
+        rain: wmedian(rains, ws), rainMin: Math.min(...rains), rainMax: Math.max(...rains),
+        wet: rains.filter(x => x >= RAIN_HOUR).length,
+        k: v.k, code: v.code, night: isDay[i] === 0, prob: null
       };
     });
 
     const days = D.time.map((t, i) => {
-      const per = MODELS.map(m => ({
+      const per = MODELS.map((m, mi) => ({
         lo: series(D, "temperature_2m_min", m)[i],
         hi: series(D, "temperature_2m_max", m)[i],
         rain: series(D, "precipitation_sum", m)[i],
-        code: series(D, "weather_code", m)[i]
+        code: series(D, "weather_code", m)[i],
+        wind: series(D, "wind_speed_10m_max", m)[i],
+        sun: series(D, "sunshine_duration", m)[i], w: W[mi]
       }));
       const ok = per.filter(x => x.hi != null && x.lo != null);
       if (!ok.length) return null;
-      const his = ok.map(x => x.hi), los = ok.map(x => x.lo), rains = ok.map(x => x.rain || 0);
-      const v = vote(ok.filter(x => x.code != null).map(x => x.code));
-      const spread = Math.max(Math.max(...his) - Math.min(...his), Math.max(...los) - Math.min(...los));
+      const ws = ok.map(x => x.w), his = ok.map(x => x.hi), los = ok.map(x => x.lo), rains = ok.map(x => x.rain || 0);
+      const v = vote(ok.filter(x => x.code != null));
       const [y, mo, d] = t.split("-").map(Number);
+      const winds = ok.filter(x => x.wind != null), suns = ok.filter(x => x.sun != null);
       return {
-        date: new Date(y, mo - 1, d), per, n: ok.length,
-        hi: median(his), lo: median(los),
+        key: t, date: new Date(y, mo - 1, d), per, n: ok.length,
+        hi: wmedian(his, ws), lo: wmedian(los, ws),
         hiMin: Math.min(...his), hiMax: Math.max(...his), loMin: Math.min(...los), loMax: Math.max(...los),
-        rain: median(rains), rainMax: Math.max(...rains), wet: rains.filter(x => x >= RAIN_DAY).length,
-        spread, agree: agree(spread), k: v.k, code: v.code
+        rain: wmedian(rains, ws), rainMax: Math.max(...rains), wet: rains.filter(x => x >= RAIN_DAY).length,
+        wind: winds.length ? wmedian(winds.map(x => x.wind), winds.map(x => x.w)) : null,
+        sun: suns.length ? wmedian(suns.map(x => x.sun), suns.map(x => x.w)) : null,
+        spread: Math.max(Math.max(...his) - Math.min(...his), Math.max(...los) - Math.min(...los)),
+        k: v.k, code: v.code, ens: null
       };
     }).filter(Boolean);
+    days.forEach(setAgree);
 
-    return { now: raw.current || {}, hours, start, days };
+    return { now: raw.current || {}, hours, start, days, weights: W, ens: null };
+  }
+
+  // Einigkeit: bei 3+ Modellen aus deren Spanne, sonst aus den Ensembles
+  function setAgree(d) {
+    d.agree = d.n >= 3 ? agree(d.spread)
+      : d.ens ? agreeEns(d.ens.hi90 - d.ens.hi10)
+      : { t: "unklar", n: 0 };
+    d.agreeFrom = d.n >= 3 ? "models" : d.ens ? "ens" : "none";
+  }
+
+  // Alle Läufe einer Größe einsammeln, z. B. precipitation_member07_ecmwf_ifs025_ensemble
+  function members(block, v) {
+    return Object.keys(block).filter(k =>
+      k.startsWith(v + "_member") || ENS_MODELS.some(m => k === v + "_" + m.key)).map(k => block[k]);
+  }
+
+  function mergeEnsemble(data, raw) {
+    const hourIdx = new Map(raw.hourly.time.map((t, i) => [t, i]));
+    const hp = members(raw.hourly, "precipitation");
+    data.hours.forEach(h => {
+      if (!h) return;
+      const i = hourIdx.get(h.t);
+      if (i == null) return;
+      const v = hp.map(s => s[i]).filter(x => x != null);
+      if (v.length >= 10) { h.prob = r(v.filter(x => x >= RAIN_HOUR).length / v.length * 100); h.runs = v.length; }
+    });
+    const dayIdx = new Map(raw.daily.time.map((t, i) => [t, i]));
+    const dp = members(raw.daily, "precipitation_sum"), dh = members(raw.daily, "temperature_2m_max"), dl = members(raw.daily, "temperature_2m_min");
+    data.days.forEach(d => {
+      const i = dayIdx.get(d.key);
+      if (i == null) return;
+      const p = dp.map(s => s[i]).filter(x => x != null), hi = dh.map(s => s[i]).filter(x => x != null), lo = dl.map(s => s[i]).filter(x => x != null);
+      if (p.length < 10 || hi.length < 10) return;
+      d.ens = {
+        runs: p.length,
+        prob: r(p.filter(x => x >= RAIN_DAY).length / p.length * 100),
+        rain50: pct(p, .5), rain90: pct(p, .9),
+        hi10: pct(hi, .1), hi50: pct(hi, .5), hi90: pct(hi, .9),
+        lo10: pct(lo, .1), lo50: pct(lo, .5), lo90: pct(lo, .9)
+      };
+      // Wo kaum noch normale Modelle rechnen, wird ein gewichteter Durchschnitt aus
+      // diesen Modellen und den Ensembles (die zusammen doppelt zählen) gebildet
+      if (d.n < 3) {
+        const ok = d.per.filter(x => x.hi != null && x.lo != null), EW = 2;
+        const avg = (f, e) => (ok.reduce((s, x) => s + f(x) * x.w, 0) + e * EW) / (ok.reduce((s, x) => s + x.w, 0) + EW);
+        d.hi = avg(x => x.hi, d.ens.hi50);
+        d.lo = avg(x => x.lo, d.ens.lo50);
+        d.rain = avg(x => x.rain || 0, d.ens.rain50);
+      }
+      setAgree(d);
+    });
+    data.ens = { runs: Math.max(0, ...data.days.map(d => d.ens?.runs || 0)) };
+  }
+
+  // ---------- Texte ----------
+  const rainWord = mm => mm < 0.1 ? "trocken" : mm < 1 ? "kaum Regen" : mm < 5 ? `etwas Regen (etwa ${num(mm)} mm)` : mm < 15 ? `viel Regen (etwa ${r(mm)} mm)` : `sehr viel Regen (etwa ${r(mm)} mm)`;
+  function dayText(x) {
+    const s = [label(x.code, true) + ", " + r(x.lo) + " bis " + r(x.hi) + " Grad"];
+    const rk = kind(x.code);
+    if (rk !== "snow") s.push(rainWord(x.rain || 0));
+    else s.push((x.rain || 0) >= 1 ? `Schnee oder Schneeregen, etwa ${num(x.rain)} mm` : "nur wenig Schnee");
+    if (x.sun != null) { const h = x.sun / 3600; s.push(h >= 6 ? `viel Sonne (${r(h)} Std.)` : h >= 2 ? `zeitweise Sonne (${r(h)} Std.)` : h >= 0.5 ? "kaum Sonne" : "keine Sonne"); }
+    if (x.wind != null) s.push(x.wind >= 50 ? `stürmisch (bis ${r(x.wind)} km/h)` : x.wind >= 35 ? `sehr windig (bis ${r(x.wind)} km/h)` : x.wind >= 22 ? "windig" : "wenig Wind");
+    return s.join(", ") + ".";
+  }
+
+  function rainSentence(d) {
+    if (d.ens) {
+      const p = d.ens.prob, how = p >= 80 ? "sehr wahrscheinlich" : p >= 55 ? "wahrscheinlich" : p >= 30 ? "möglich" : p >= 10 ? "eher unwahrscheinlich" : "sehr unwahrscheinlich";
+      return `Regen ist <b>${how}</b>: ${p} % Regenwahrscheinlichkeit (${d.ens.runs} Ensemble-Läufe)` +
+        (p >= 30 ? `, meist bis etwa ${num(Math.max(d.ens.rain50, 0.1))} mm, im ungünstigen Fall ${num(d.ens.rain90)} mm.` : ".");
+    }
+    return d.wet === 0 ? "Regen erwartet keins der Modelle." : `${d.wet} von ${d.n} Modellen sagen Regen, meist um ${num(d.rain)} mm.`;
+  }
+
+  function verdict(d) {
+    const range = `Höchstwerte zwischen ${r(d.hiMin)}° und ${r(d.hiMax)}°`;
+    const t = d.agreeFrom === "ens"
+      ? `So weit voraus rechnen nur noch ${d.n === 1 ? "ein Modell" : d.n + " Modelle"}. Die Ensembles sehen Höchstwerte zwischen ${r(d.ens.hi10)}° und ${r(d.ens.hi90)}° – Einigkeit <b>${d.agree.t}</b>.`
+      : d.agree.n === 3 ? `Die Modelle sind sich <b>sehr einig</b>: ${range}. Darauf kannst du dich ziemlich verlassen.`
+      : d.agree.n === 2 ? `Die Modelle sind sich <b>ungefähr einig</b>: ${range}. Am wahrscheinlichsten sind etwa ${r(d.hi)}°.`
+      : d.agree.n === 1 ? `Die Modelle sind sich <b>uneinig</b>: ${range}. Die ${r(d.hi)}° sind nur eine grobe Schätzung – schau später noch mal rein.`
+      : "Für diesen Tag gibt es zu wenige Daten für eine sichere Aussage.";
+    return t + " " + rainSentence(d);
   }
 
   // ---------- Anzeige ----------
-  let data = null, sel = 0, focusModel = -1;
+  let data = null, sel = 0, focusModel = -1, city = null;
 
   function renderCities() {
     $("cities").innerHTML = cities.map((c, i) =>
@@ -210,97 +346,109 @@
       `</div>`).join("");
   }
 
-  const rainText = (wet, n) => wet === 0 ? "kein Modell sagt Regen" : wet === n ? `alle ${n} Modelle sagen Regen` : `${wet} von ${n} Modellen sagen Regen`;
-
-  function renderNow(c) {
+  function renderNow() {
     const { now, hours, start, days } = data, h = hours[start] || hours.find(Boolean), d0 = days[0];
     const night = now.is_day === 0 || (now.is_day == null && h.night);
     $("sky").innerHTML = scene(h.k, night);
-    $("city").textContent = c.name;
+    $("city").textContent = city.name;
     $("temp").textContent = r(h.temp) + "°";
     $("cond").textContent = label(h.code, !night) + (now.apparent_temperature != null ? " · gefühlt " + r(now.apparent_temperature) + "°" : "");
     const a = agree(h.max - h.min);
     $("meta").innerHTML = [
       `Höchst ${r(d0.hi)}° / Tiefst ${r(d0.lo)}°`,
       `Einigkeit ${a.t} <span class="dots">${dots(a.n)}</span>`,
-      `${h.n} Modelle: ${r(h.min)}° bis ${r(h.max)}°`,
+      d0.ens ? `Regen heute ${d0.ens.prob} %` : `Regen: ${d0.wet}/${d0.n} Modelle`,
       now.wind_speed_10m != null ? `Wind ${r(now.wind_speed_10m)} km/h` : "",
       now.relative_humidity_2m != null ? `Luftfeuchte ${r(now.relative_humidity_2m)} %` : ""
     ].filter(Boolean).map(s => `<span>${s}</span>`).join("");
+    $("report").innerHTML = days.slice(0, 3).map((d, i) =>
+      `<p><b>${dayName(d, i)}:</b> ${esc(dayText({ code: d.code, lo: d.lo, hi: d.hi, rain: d.rain, sun: d.sun, wind: d.wind }))}` +
+      (d.ens ? ` <span class="pr">Regenwahrscheinlichkeit ${d.ens.prob} %.</span>` : "") + `</p>`).join("");
   }
 
   function renderHours() {
     const { hours, start } = data;
-    $("hours").innerHTML = hours.slice(start, start + 24).filter(Boolean).map((x, j) =>
-      `<div class="h"><small>${j ? +x.t.slice(11, 13) + " Uhr" : "Jetzt"}</small>${icon(x.k, x.night)}<b>${r(x.temp)}°</b>` +
-      `<span class="sp" title="Spanne der Modelle">${r(x.min)}–${r(x.max)}°</span>` +
-      (x.wet ? `<span class="p" title="${esc(rainText(x.wet, x.n))}">${x.wet}/${x.n} Regen</span>` : "") + `</div>`).join("");
+    $("hours").innerHTML = hours.slice(start, start + 24).filter(Boolean).map((x, j) => {
+      const rain = x.prob != null ? (x.prob >= 10 ? `<span class="p" title="Regenwahrscheinlichkeit aus ${x.runs} Ensemble-Läufen">${x.prob} %</span>` : "")
+        : x.wet ? `<span class="p" title="${x.wet} von ${x.n} Modellen sagen Regen">${x.wet}/${x.n} Regen</span>` : "";
+      return `<div class="h"><small>${j ? +x.t.slice(11, 13) + " Uhr" : "Jetzt"}</small>${icon(x.k, x.night)}<b>${r(x.temp)}°</b>` +
+        `<span class="sp" title="Spanne der Modelle">${r(x.min)}–${r(x.max)}°</span>${rain}</div>`;
+    }).join("");
   }
 
   function renderDays() {
-    const { days } = data;
-    const mn = Math.min(...days.map(d => d.loMin)), mx = Math.max(...days.map(d => d.hiMax)), sp = Math.max(1, mx - mn);
-    const pct = v => ((v - mn) / sp * 100).toFixed(1);
-    $("days").innerHTML = days.map((d, i) =>
-      `<button type="button" class="d" data-day="${i}" aria-pressed="${i === sel}">` +
-      `<span class="dn">${i ? WD[d.date.getDay()] + ", " + d.date.getDate() + "." : "Heute"}` +
-      `<span class="ag">Einigkeit ${d.agree.t}</span>${d.wet ? `<span class="rain">${d.wet}/${d.n} Regen</span>` : ""}</span>` +
-      `${icon(d.k, false)}<span class="lo">${r(d.lo)}°</span>` +
-      `<span class="track" title="Hell: Spanne aller Modelle · Kräftig: gemeinsame Vorhersage">` +
-      `<i class="band" style="left:${pct(d.loMin)}%;right:${100 - pct(d.hiMax)}%"></i>` +
-      `<i class="core" style="left:${pct(d.lo)}%;right:${100 - pct(d.hi)}%"></i></span>` +
-      `<span class="hi">${r(d.hi)}°</span></button>`).join("");
+    const days = data.days.slice(0, span);
+    const lowAll = days.map(d => Math.min(d.loMin, d.ens ? d.ens.lo10 : d.loMin));
+    const highAll = days.map(d => Math.max(d.hiMax, d.ens ? d.ens.hi90 : d.hiMax));
+    const mn = Math.min(...lowAll), mx = Math.max(...highAll), sp = Math.max(1, mx - mn);
+    const P = v => ((v - mn) / sp * 100).toFixed(1);
+    $("span7").setAttribute("aria-pressed", span === 7);
+    $("span14").setAttribute("aria-pressed", span === 14);
+    $("days").innerHTML = days.map((d, i) => {
+      const rain = d.ens ? (d.ens.prob >= 20 ? `<span class="rain">${d.ens.prob} % Regen</span>` : "")
+        : d.wet ? `<span class="rain">${d.wet}/${d.n} Regen</span>` : "";
+      return `<button type="button" class="d${i >= 7 ? " far" : ""}" data-day="${i}" aria-pressed="${i === sel}">` +
+        `<span class="dn">${dayShort(d, i)}<span class="ag">Einigkeit ${d.agree.t}</span>${rain}</span>` +
+        `${icon(d.k, false)}<span class="lo">${r(d.lo)}°</span>` +
+        `<span class="track"><i class="band" style="left:${P(lowAll[i])}%;right:${100 - P(highAll[i])}%"></i>` +
+        `<i class="core" style="left:${P(d.lo)}%;right:${100 - P(d.hi)}%"></i></span>` +
+        `<span class="hi">${r(d.hi)}°</span></button>`;
+    }).join("");
   }
 
   function renderModels() {
     const d = data.days[sel];
     if (!d) return;
-    $("mtitle").textContent = (sel === 0 ? "Heute" : sel === 1 ? "Morgen" : WDL[d.date.getDay()] + ", " + d.date.getDate() + ".") + ": Was die Modelle sagen";
-    const mn = Math.min(d.loMin, d.lo) - 1, mx = Math.max(d.hiMax, d.hi) + 1, sp = mx - mn;
-    const pct = v => ((v - mn) / sp * 100).toFixed(1);
-    const row = (name, org, x, cls, idx) => x.hi == null
-      ? `<div class="m none"><span class="mn"><b>${esc(name)}</b><small>${esc(org)}</small></span><span class="nd">Rechnet nicht so weit voraus</span></div>`
-      : `<div class="m ${cls}" ${idx != null ? `data-m="${idx}" tabindex="0"` : ""}><span class="mn"><b>${esc(name)}</b><small>${esc(org)}</small></span>` +
-        `${icon(kind(x.code), false)}<span class="lo">${r(x.lo)}°</span>` +
-        `<span class="track"><i class="core" style="left:${pct(x.lo)}%;right:${100 - pct(x.hi)}%"></i></span>` +
-        `<span class="hi">${r(x.hi)}°</span><span class="mm">${(x.rain || 0) >= 0.05 ? num(x.rain) + " mm" : "trocken"}</span></div>`;
-    $("models").innerHTML =
-      row("Gemeinsame Vorhersage", `Mittelwert aus ${d.n} Modellen`, { lo: d.lo, hi: d.hi, rain: d.rain, code: d.code }, "cons") +
-      MODELS.map((m, i) => row(m.name, m.org, d.per[i], "", i)).join("");
+    $("mtitle").textContent = (sel < 2 ? dayName(d, sel) : WDL[d.date.getDay()] + ", " + d.date.getDate() + ".") + ": Was die Modelle sagen";
+    const lows = [d.loMin, d.lo], highs = [d.hiMax, d.hi];
+    if (d.ens) { lows.push(d.ens.lo10); highs.push(d.ens.hi90); }
+    const mn = Math.min(...lows) - 1, mx = Math.max(...highs) + 1, sp = mx - mn;
+    const P = v => ((v - mn) / sp * 100).toFixed(1);
+    const bar = x => `<span class="lo">${r(x.lo)}°</span><span class="track"><i class="core" style="left:${P(x.lo)}%;right:${100 - P(x.hi)}%"></i></span><span class="hi">${r(x.hi)}°</span>`;
+    const mm = v => (v || 0) >= 0.05 ? num(v) + " mm" : "trocken";
+    let html = `<div class="m cons"><span class="mn"><b>Gemeinsame Vorhersage</b><small>gewichtet aus ${d.n} Modell${d.n === 1 ? "" : "en"}</small></span>` +
+      `${icon(d.k, false)}${bar(d)}<span class="mm">${mm(d.rain)}</span></div>`;
+    html += MODELS.map((m, i) => {
+      const x = d.per[i], w = data.weights[i];
+      const name = `<span class="mn"><b>${esc(m.name)}${w > 1 ? ` <em>×${num(w)}</em>` : ""}</b><small>${esc(m.org)}</small>` +
+        `<button type="button" class="more" data-open="${i}">Vorhersage ansehen ›</button></span>`;
+      return x.hi == null
+        ? `<div class="m none">${name}<span class="nd">Rechnet nicht so weit voraus</span></div>`
+        : `<div class="m${i === focusModel ? " hot" : ""}" data-m="${i}" tabindex="0" aria-label="${esc(m.name)} in der Kurve hervorheben">${name}${icon(kind(x.code), false)}${bar(x)}<span class="mm">${mm(x.rain)}</span></div>`;
+    }).join("");
+    if (d.ens) html += `<div class="m ensrow"><span class="mn"><b>Ensembles</b><small>${d.ens.runs} Läufe von ICON, ECMWF und GFS</small></span>` +
+      `<span></span><span class="lo">${r(d.ens.lo50)}°</span><span class="track"><i class="band" style="left:${P(d.ens.lo10)}%;right:${100 - P(d.ens.hi90)}%"></i><i class="core" style="left:${P(d.ens.lo50)}%;right:${100 - P(d.ens.hi50)}%"></i></span>` +
+      `<span class="hi">${r(d.ens.hi50)}°</span><span class="mm">${d.ens.prob} %</span></div>`;
+    $("models").innerHTML = html;
     $("verdict").innerHTML = verdict(d);
   }
 
-  // Ein Satz in normalen Worten, was die Modelle sagen
-  function verdict(d) {
-    const parts = [];
-    parts.push(d.agree.n === 3
-      ? `Die Modelle sind sich <b>sehr einig</b>: Höchstwerte zwischen ${r(d.hiMin)}° und ${r(d.hiMax)}°. Darauf kannst du dich ziemlich verlassen.`
-      : d.agree.n === 2
-        ? `Die Modelle sind sich <b>ungefähr einig</b>: Höchstwerte zwischen ${r(d.hiMin)}° und ${r(d.hiMax)}°. Am wahrscheinlichsten sind etwa ${r(d.hi)}°.`
-        : `Die Modelle sind sich <b>uneinig</b>: Höchstwerte zwischen ${r(d.hiMin)}° und ${r(d.hiMax)}°. Die ${r(d.hi)}° sind nur eine grobe Schätzung – schau später noch mal rein.`);
-    const share = d.wet / d.n;
-    parts.push(d.wet === 0 ? "Regen erwartet keins der Modelle."
-      : share >= .8 ? `Regen ist <b>sehr wahrscheinlich</b> (${rainText(d.wet, d.n)}, meist um ${num(d.rain)} mm).`
-      : share >= .5 ? `Regen ist <b>eher wahrscheinlich</b> (${rainText(d.wet, d.n)}).`
-      : `Regen ist <b>eher unwahrscheinlich</b> (nur ${d.wet} von ${d.n} Modellen sagen Regen).`);
-    return parts.join(" ");
-  }
-
-  // Temperaturkurve der nächsten 48 Stunden: jedes Modell als dünne Linie, die Spanne als Fläche
+  // ---------- Kurven (Temperatur oder Regen), 48 Stunden ----------
   function drawChart() {
     const svg = $("chart");
     if (!data) return;
-    const W = svg.clientWidth || 600, Hh = 240, pad = { l: 34, r: 10, t: 14, b: 28 };
+    $("tabTemp").setAttribute("aria-pressed", chartMode === "temp");
+    $("tabRain").setAttribute("aria-pressed", chartMode === "rain");
+    $("keyTemp").hidden = chartMode !== "temp";
+    $("keyRain").hidden = chartMode !== "rain";
+    const W = svg.clientWidth || 600, Hh = chartMode === "rain" ? 270 : 240;
+    const pad = { l: 38, r: 10, t: 14, b: 28 };
     const hs = data.hours.slice(data.start, data.start + 48).filter(Boolean);
     if (hs.length < 2) return;
-    const all = hs.flatMap(h => h.per.map(p => p.temp).filter(v => v != null));
-    const lo = Math.floor(Math.min(...all)) - 1, hi = Math.ceil(Math.max(...all)) + 1;
     const X = i => pad.l + i / (hs.length - 1) * (W - pad.l - pad.r);
-    const Y = v => pad.t + (hi - v) / (hi - lo) * (Hh - pad.t - pad.b);
-    const step = hi - lo > 12 ? 4 : 2;
+    const rainMode = chartMode === "rain";
+    // Regen: oben die Mengen (mm), unten ein Streifen mit der Wahrscheinlichkeit
+    const probH = rainMode ? 46 : 0, plotB = Hh - pad.b - (rainMode ? probH + 12 : 0);
+    const val = rainMode ? (p => p.rain) : (p => p.temp);
+    const all = hs.flatMap(h => h.per.map(val).filter(v => v != null));
+    const lo = rainMode ? 0 : Math.floor(Math.min(...all)) - 1;
+    const hi = rainMode ? Math.max(1, Math.ceil(Math.max(...all) * 2) / 2) : Math.ceil(Math.max(...all)) + 1;
+    const Y = v => pad.t + (hi - v) / (hi - lo) * (plotB - pad.t);
+    const step = rainMode ? (hi > 4 ? 2 : hi > 2 ? 1 : 0.5) : (hi - lo > 12 ? 4 : 2);
+    const unit = rainMode ? " mm" : "°";
     let s = "";
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step)
-      s += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}°</text>`;
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step)
+      s += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end">${num(v)}${rainMode ? "" : "°"}</text>`;
     hs.forEach((h, i) => {
       const hr = +h.t.slice(11, 13);
       if (hr === 0) {
@@ -311,18 +459,38 @@
       if (hr % (W < 520 ? 12 : 6) === 0 && X(i) > pad.l + 20 && X(i) < W - 24)
         s += `<text class="ax" x="${X(i)}" y="${Hh - 8}" text-anchor="middle">${hr} Uhr</text>`;
     });
-    const band = hs.map((h, i) => `${X(i)},${Y(h.max)}`).join(" ") + " " + hs.map((h, i) => `${X(i)},${Y(h.min)}`).reverse().join(" ");
-    s += `<polygon class="band" points="${band}"/>`;
+    const bw = Math.max(2, (W - pad.l - pad.r) / hs.length - 1.5);
+    if (rainMode) {
+      // Balken: gemeinsame Menge; helle Balken: höchste Menge eines Modells
+      hs.forEach((h, i) => {
+        if (h.rainMax > 0) s += `<rect class="rband" x="${X(i) - bw / 2}" y="${Y(h.rainMax)}" width="${bw}" height="${Y(0) - Y(h.rainMax)}"/>`;
+        if (h.rain > 0) s += `<rect class="rbar" x="${X(i) - bw / 2}" y="${Y(h.rain)}" width="${bw}" height="${Y(0) - Y(h.rain)}"/>`;
+      });
+    } else {
+      const band = hs.map((h, i) => `${X(i)},${Y(h.max)}`).join(" ") + " " + hs.map((h, i) => `${X(i)},${Y(h.min)}`).reverse().join(" ");
+      s += `<polygon class="band" points="${band}"/>`;
+    }
     MODELS.forEach((m, mi) => {
-      const pts = hs.map((h, i) => h.per[mi].temp == null ? null : `${X(i)},${Y(h.per[mi].temp)}`).filter(Boolean);
+      const pts = hs.map((h, i) => h.per[mi][rainMode ? "rain" : "temp"] == null ? null : `${X(i)},${Y(h.per[mi][rainMode ? "rain" : "temp"])}`).filter(Boolean);
       if (pts.length > 1) s += `<polyline class="ml${mi === focusModel ? " hot" : ""}" points="${pts.join(" ")}"/>`;
     });
-    s += `<polyline class="cons" points="${hs.map((h, i) => `${X(i)},${Y(h.temp)}`).join(" ")}"/>`;
+    if (!rainMode) s += `<polyline class="cons" points="${hs.map((h, i) => `${X(i)},${Y(h.temp)}`).join(" ")}"/>`;
     if (focusModel >= 0) {
-      const last = hs.map((h, i) => [i, h.per[focusModel].temp]).filter(x => x[1] != null).pop();
-      if (last) s += `<text class="tag" x="${Math.min(X(last[0]), W - pad.r) - 4}" y="${Y(last[1]) - 8}" text-anchor="end">${esc(MODELS[focusModel].name)}</text>`;
+      const last = hs.map((h, i) => [i, val(h.per[focusModel])]).filter(x => x[1] != null).pop();
+      if (last) s += `<text class="tag" x="${Math.min(X(last[0]), W - pad.r) - 4}" y="${Math.max(pad.t + 12, Y(last[1]) - 8)}" text-anchor="end">${esc(MODELS[focusModel].name)}</text>`;
+    }
+    if (rainMode) {
+      const py = plotB + 12;
+      s += `<text class="ax" x="${pad.l - 6}" y="${py + probH / 2 + 4}" text-anchor="end">%</text>`;
+      s += `<rect class="pbg" x="${pad.l}" y="${py}" width="${W - pad.l - pad.r}" height="${probH}" rx="4"/>`;
+      hs.forEach((h, i) => {
+        const p = h.prob != null ? h.prob : r(h.wet / h.n * 100);
+        if (p > 0) s += `<rect class="pbar" x="${X(i) - bw / 2}" y="${py + probH - probH * p / 100}" width="${bw}" height="${probH * p / 100}" opacity="${.35 + .65 * p / 100}"/>`;
+      });
+      s += `<text class="ax plab" x="${pad.l + 6}" y="${py + 13}">Regenwahrscheinlichkeit</text>`;
     }
     s += `<line id="cursor" class="cursor" y1="${pad.t}" y2="${Hh - pad.b}" x1="-10" x2="-10"/>`;
+    svg.style.height = Hh + "px";
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
     svg.innerHTML = s;
     svg.onpointermove = e => {
@@ -330,8 +498,11 @@
       const i = Math.max(0, Math.min(hs.length - 1, Math.round((x - pad.l) / (W - pad.l - pad.r) * (hs.length - 1))));
       const h = hs[i], dt = new Date(h.t.slice(0, 10) + "T12:00");
       const c = $("cursor"); c.setAttribute("x1", X(i)); c.setAttribute("x2", X(i));
-      $("readout").innerHTML = `<b>${WD[dt.getDay()]}, ${+h.t.slice(11, 13)} Uhr:</b> gemeinsam ${num(h.temp)}° · Modelle ${num(h.min)}° bis ${num(h.max)}°` +
-        (focusModel >= 0 && h.per[focusModel].temp != null ? ` · ${esc(MODELS[focusModel].name)} ${num(h.per[focusModel].temp)}°` : "");
+      const f = focusModel >= 0 ? val(h.per[focusModel]) : null;
+      $("readout").innerHTML = `<b>${WD[dt.getDay()]}, ${+h.t.slice(11, 13)} Uhr:</b> ` + (rainMode
+        ? (h.prob != null ? `Regenwahrscheinlichkeit ${h.prob} % · ` : `${h.wet} von ${h.n} Modellen Regen · `) + `gemeinsam ${num(h.rain)} mm · Modelle ${num(h.rainMin)} bis ${num(h.rainMax)} mm`
+        : `gemeinsam ${num(h.temp)}° · Modelle ${num(h.min)}° bis ${num(h.max)}°`) +
+        (f != null ? ` · ${esc(MODELS[focusModel].name)} ${num(f)}${unit}` : "");
     };
   }
   const chartObserver = new ResizeObserver(() => drawChart());
@@ -343,9 +514,39 @@
     drawChart();
   }
 
+  // ---------- Einzelansicht eines Modells ----------
+  function openModel(mi) {
+    const m = MODELS[mi], w = data.weights[mi];
+    const rows = data.days.map((d, i) => ({ d, i, x: d.per[mi] })).filter(o => o.x.hi != null);
+    const diffs = rows.map(o => Math.abs(o.x.hi - o.d.hi));
+    const avg = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : 0;
+    $("dlgTitle").textContent = m.name + " – " + m.org;
+    $("dlgBody").innerHTML =
+      `<p>${esc(m.about)}</p>` +
+      `<p class="facts"><span>Hier: <b>${rows.length} von ${data.days.length} Tagen</b></span><span>Gewicht <b>×${num(w)}</b></span>` +
+      `<span>Weicht im Schnitt <b>${num(avg)}°</b> von der gemeinsamen Vorhersage ab</span></p>` +
+      `<div class="mdays">` + rows.map(({ d, i, x }) => {
+        const diff = x.hi - d.hi;
+        return `<div class="md"><div class="mdh">${icon(kind(x.code), false)}<b>${dayShort(d, i)}</b>` +
+          `<span class="mt">${r(x.lo)}° / <b>${r(x.hi)}°</b></span>` +
+          `<span class="dv ${Math.abs(diff) >= 1.5 ? "big" : ""}">${Math.abs(diff) < 0.5 ? "wie gemeinsam" : (diff > 0 ? "+" : "−") + num(Math.abs(diff)) + "° zu gemeinsam"}</span></div>` +
+          `<p>${esc(dayText(x))}</p></div>`;
+      }).join("") + `</div>`;
+    const dlg = $("dlg");
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    dlg.scrollTop = 0;
+  }
+  $("dlgClose").addEventListener("click", () => $("dlg").close ? $("dlg").close() : $("dlg").removeAttribute("open"));
+  $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
+
+  // ---------- Laden ----------
   function status(text, err) {
     $("status").textContent = text;
     $("status").className = "status" + (err ? " err" : "");
+  }
+  function renderAll() {
+    if (sel >= Math.min(span, data.days.length)) sel = 0;
+    renderNow(); renderHours(); renderDays(); renderModels(); drawChart();
   }
 
   let lastLoad = 0, busy = 0, retry;
@@ -354,14 +555,20 @@
     clearTimeout(retry);
     renderCities();
     status(`Frage ${MODELS.length} Wettermodelle für ${c.name} ab …`);
+    const ensP = getEnsemble(c).catch(() => null); // läuft parallel
     try {
-      const w = await getWeather(c);
+      const raw = await getModels(c);
       if (ticket !== busy) return; // inzwischen wurde eine andere Stadt gewählt
-      data = w;
-      if (sel >= w.days.length) sel = 0;
-      renderNow(c); renderHours(); renderDays(); renderModels(); drawChart();
+      city = c;
+      data = combine(raw, c);
+      renderAll();
       lastLoad = Date.now();
-      status("Stand: " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr · " + MODELS.length + " Modelle verglichen");
+      const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+      status(`Stand: ${time} Uhr · ${MODELS.length} Modelle verglichen · Ensembles laden …`);
+      const ens = await ensP;
+      if (ticket !== busy) return;
+      if (ens) { mergeEnsemble(data, ens); renderAll(); }
+      status(`Stand: ${time} Uhr · ${MODELS.length} Modelle` + (data.ens ? ` und ${data.ens.runs} Ensemble-Läufe verglichen` : " verglichen (Ensembles gerade nicht erreichbar)"));
     } catch (e) {
       if (ticket !== busy) return;
       status(e.message === "limit"
@@ -372,7 +579,7 @@
   }
 
   function select(i) {
-    cur = i; sel = 0;
+    cur = i; sel = 0; focusModel = -1;
     save("wetter-auswahl", cur);
     refresh();
   }
@@ -399,13 +606,32 @@
     if (!b || !data) return;
     sel = +b.dataset.day;
     renderDays(); renderModels();
-    $("modelbox").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+    $("modelbox").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+  $("spanBox").addEventListener("click", e => {
+    const b = e.target.closest("button[data-span]");
+    if (!b || !data) return;
+    span = +b.dataset.span; save("wetter-tage", span);
+    if (sel >= span) sel = 0;
+    renderDays(); renderModels();
+  });
+  $("tabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-mode]");
+    if (!b) return;
+    chartMode = b.dataset.mode; save("wetter-kurve", chartMode);
+    $("readout").textContent = "Fahr mit dem Finger oder der Maus über die Kurve.";
+    drawChart();
   });
 
-  $("models").addEventListener("click", e => { const m = e.target.closest("[data-m]"); if (m) setFocus(+m.dataset.m); });
+  $("models").addEventListener("click", e => {
+    const o = e.target.closest("[data-open]");
+    if (o) return openModel(+o.dataset.open);
+    const m = e.target.closest("[data-m]");
+    if (m) setFocus(+m.dataset.m);
+  });
   $("models").addEventListener("keydown", e => {
     const m = e.target.closest("[data-m]");
-    if (m && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFocus(+m.dataset.m); }
+    if (m && e.target === m && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFocus(+m.dataset.m); }
   });
 
   // Stadtsuche: tippt man etwas, wird kurz gewartet und dann gesucht

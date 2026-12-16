@@ -5,9 +5,11 @@ Eine Wetter-App für den Browser, die **sechs Wettermodelle vergleicht** und dar
 ## So funktioniert die Vorhersage
 
 - **Modelle:** ICON (Deutscher Wetterdienst), ECMWF (Europa), GFS (USA), ARPEGE/AROME (Météo-France), UKMO (Met Office) und GEM (Kanada).
-- **Gemeinsame Vorhersage:** der Median aller Modelle, also der Wert in der Mitte. Ausreißer verfälschen ihn kaum.
+- **Gemeinsame Vorhersage:** der gewichtete Median aller Modelle, also der Wert in der Mitte. Ausreißer verfälschen ihn kaum. ECMWF und (in Europa) ICON zählen 1,5-fach.
+- **Ensembles:** ICON, ECMWF und GFS rechnen je 31–51-mal mit leicht veränderten Startwerten (zusammen 122 Läufe). Daraus kommt die Regenwahrscheinlichkeit in Prozent.
+- **14 Tage:** Wo nur noch 1–2 Modelle rechnen, fließen die Ensembles in Temperatur und Regen mit ein.
 - **Einigkeit:** Wie weit die Modelle auseinanderliegen – bis 1,5° hoch, bis 3° mittel, darüber gering.
-- **Regen:** gezählt wird, wie viele Modelle Regen erwarten (z. B. „5/6 Regen“).
+- **Ansichten:** 48-Stunden-Kurven für Temperatur und Regen mit allen Modellen, 7- oder 14-Tage-Liste, Modellvergleich pro Tag und eine Einzelansicht pro Modell mit Wettertexten.
 
 - **Daten:** [Open-Meteo](https://open-meteo.com/) – kostenlos, ohne Anmeldung und ohne Schlüssel (Lizenz CC BY 4.0).
 - **Aktualisierung:** Die Seite holt die Daten beim Öffnen und danach alle 15 Minuten neu.

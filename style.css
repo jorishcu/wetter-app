@@ -131,8 +131,52 @@ button.d[aria-pressed=true] { background: light-dark(#e3f0fc, #1a3a60); border-r
 .steps b { display: block; margin-bottom: 4px; font-size: 16px; }
 
 @media (max-width: 600px) {
-  .m { grid-template-columns: minmax(0, 1fr) 28px 2.4em minmax(0, 5em) 2.4em; gap: 8px; }
-  .m .mm { grid-column: 1; grid-row: 2; text-align: left; margin-top: -6px; }
+  .m { grid-template-columns: 28px 2.4em minmax(0, 1fr) 2.4em minmax(0, 4.6em); gap: 4px 8px; }
+  .m .mn { grid-column: 1 / -1; }
   .m svg { width: 28px; height: 28px; }
   .m.none { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Regen, Ensembles, 14 Tage, Modellansicht ---------- */
+.report { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 4px 18px 6px; margin-top: 14px; }
+.report h2 { margin: 12px 0 6px; }
+.report p { margin: 0 0 8px; max-width: 75ch; }
+.report .pr { color: var(--blue); }
+
+.headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 24px 0 10px; }
+.headrow h2 { margin: 0; }
+.seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 3px; }
+.seg button { border: 0; background: none; min-height: 38px; padding: 0 14px; }
+.seg button[aria-pressed=true] { background: var(--blue); color: #fff; font-weight: 600; }
+
+#chart .rbar { fill: var(--blue); }
+#chart .rband { fill: var(--blue); opacity: .2; }
+#chart .pbg { fill: var(--bg); }
+#chart .pbar { fill: var(--blue); }
+#chart .plab { fill: var(--soft); font-size: 12px; }
+.keys { font-size: 14px; color: var(--soft); margin: 6px 4px 0; }
+.readout { margin-top: 4px; }
+.kr { background: var(--blue); height: 10px !important; width: 8px !important; }
+
+button.d.far { opacity: .85; }
+.m.ensrow { background: light-dark(#f1f6fb, #102540); }
+.m.ensrow .mm { font-weight: 600; }
+.mn em { font-style: normal; font-size: 13px; color: var(--blue); font-weight: 600; }
+.more { white-space: nowrap; text-align: left; display: inline-block; border: 0; background: none; color: var(--blue); padding: 0; min-height: 32px; font-size: 14px; border-radius: 6px; text-decoration: underline; text-underline-offset: 3px; }
+
+dialog { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 0; border-radius: 22px; padding: 0 20px 20px; background: var(--bg); color: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+dialog::backdrop { background: rgba(8, 20, 40, .55); }
+.dlghead { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--bg); padding: 16px 0 10px; z-index: 1; }
+.dlghead h2 { margin: 0; font-size: 20px; }
+#dlgClose { flex: none; width: 44px; padding: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--soft); }
+.facts b { color: var(--ink); }
+.mdays { display: grid; gap: 10px; }
+.md { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
+.mdh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.mdh svg { width: 36px; height: 36px; }
+.mt { margin-left: auto; }
+.dv { font-size: 13px; color: var(--soft); width: 100%; text-align: right; }
+.dv.big { color: #e8590c; font-weight: 600; }
+.md p { margin: 4px 0 0; }
+@media (min-width: 560px) { .dv { width: auto; } }

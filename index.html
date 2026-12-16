@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mein Wetter</title>
-<meta name="description" content="Live-Wetter für jede Stadt: sechs Wettermodelle im Vergleich, daraus eine gemeinsame Vorhersage und wie einig sich die Modelle sind.">
+<meta name="description" content="Live-Wetter für jede Stadt: sechs Wettermodelle und 122 Ensemble-Läufe im Vergleich – gemeinsame Vorhersage, Einigkeit der Modelle, Regenwahrscheinlichkeit und 14-Tage-Trend.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='30' fill='%23ffc53d'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,34 +36,56 @@
 
   <p class="status" id="status"></p>
 
+  <section class="report">
+    <h2>Kurz gesagt</h2>
+    <div id="report"></div>
+  </section>
+
   <h2>Die nächsten 24 Stunden</h2>
   <p class="hint">Große Zahl: gemeinsame Vorhersage. Darunter: von wo bis wo die Modelle liegen.</p>
   <div class="hours" id="hours"></div>
 
-  <h2>Temperatur der nächsten 48 Stunden</h2>
+  <div class="headrow">
+    <h2>Die nächsten 48 Stunden</h2>
+    <div class="seg" id="tabs" role="group" aria-label="Kurve wählen">
+      <button type="button" id="tabTemp" data-mode="temp">Temperatur</button>
+      <button type="button" id="tabRain" data-mode="rain">Regen</button>
+    </div>
+  </div>
   <div class="chartbox">
-    <svg id="chart" role="img" aria-label="Temperaturverlauf aller Wettermodelle der nächsten 48 Stunden"></svg>
-    <p class="readout" id="readout">Fahr mit dem Finger oder der Maus über die Kurve. <span class="key"><i class="kc"></i>gemeinsame Vorhersage</span> <span class="key"><i class="kb"></i>Spanne der Modelle</span> <span class="key"><i class="km"></i>einzelne Modelle</span></p>
+    <svg id="chart" role="img" aria-label="Verlauf aller Wettermodelle der nächsten 48 Stunden"></svg>
+    <p class="keys">
+      <span id="keyTemp"><span class="key"><i class="kc"></i>gemeinsame Vorhersage</span> <span class="key"><i class="kb"></i>Spanne der Modelle</span> <span class="key"><i class="km"></i>einzelne Modelle</span></span>
+      <span id="keyRain" hidden>Regenmenge in mm pro Stunde: <span class="key"><i class="kr"></i>gemeinsame Menge</span> <span class="key"><i class="kb"></i>meiste Menge eines Modells</span> <span class="key"><i class="km"></i>einzelne Modelle</span></span>
+    </p>
+    <p class="readout" id="readout">Fahr mit dem Finger oder der Maus über die Kurve.</p>
   </div>
 
-  <h2>Die nächsten 7 Tage</h2>
-  <p class="hint">Tipp einen Tag an, um zu sehen, was jedes Modell sagt.</p>
+  <div class="headrow">
+    <h2>Die nächsten Tage</h2>
+    <div class="seg" id="spanBox" role="group" aria-label="Zeitraum wählen">
+      <button type="button" id="span7" data-span="7">7 Tage</button>
+      <button type="button" id="span14" data-span="14">14 Tage</button>
+    </div>
+  </div>
+  <p class="hint">Tipp einen Tag an, um zu sehen, was jedes Modell sagt. Heller Balken: möglicher Bereich laut Modellen und Ensembles.</p>
   <div class="days" id="days"></div>
 
   <section class="modelbox" id="modelbox">
     <h2 id="mtitle">Was die Modelle sagen</h2>
     <p class="verdict" id="verdict"></p>
     <div class="models" id="models"></div>
-    <p class="hint">Tipp ein Modell an, um seine Linie in der Temperaturkurve hervorzuheben.</p>
+    <p class="hint">Tipp ein Modell an, um seine Linie in der Kurve oben hervorzuheben. „Vorhersage ansehen“ zeigt alle Tage dieses Modells mit Wettertext. ×1,5 = zählt anderthalbfach.</p>
   </section>
 
   <section class="how">
     <h2>So entsteht die Vorhersage</h2>
     <ol class="steps">
       <li><b>Sechs Modelle fragen.</b> Wetterdienste aus Deutschland, Europa, den USA, Frankreich, Großbritannien und Kanada rechnen jeder mit einem eigenen Computermodell.</li>
-      <li><b>Den Mittelwert nehmen.</b> Die App nimmt den Median, also den Wert in der Mitte. Ein einzelnes Modell, das völlig daneben liegt, verfälscht so das Ergebnis nicht.</li>
+      <li><b>Gewichtet die Mitte nehmen.</b> Die App nimmt den Median, also den Wert in der Mitte – ein Ausreißer verfälscht ihn kaum. ECMWF (weltweit eines der genauesten Modelle) und in Europa ICON (feinstes Raster) zählen dabei anderthalbfach.</li>
       <li><b>Einigkeit messen.</b> Liegen die Modelle höchstens 1,5° auseinander, ist die Einigkeit hoch, bis 3° mittel, darüber gering. Je höher, desto verlässlicher die Vorhersage.</li>
-      <li><b>Regen abstimmen.</b> Bei Regen zählt die App, wie viele Modelle welchen erwarten – „5/6 Regen“ heißt: fünf von sechs Modellen sagen Regen.</li>
+      <li><b>Ensembles für Wahrscheinlichkeiten.</b> ICON, ECMWF und GFS rechnen zusätzlich 31- bis 51-mal mit leicht veränderten Startwerten – zusammen 122 Läufe. Regnet es in 85 davon, sind das rund 70 % Regenwahrscheinlichkeit.</li>
+      <li><b>14 Tage voraus.</b> Nach etwa einer Woche rechnen nur noch ECMWF, GFS und GEM. Dann fließen die Ensembles mit ein, und die Einigkeit kommt aus ihrer Streuung.</li>
     </ol>
   </section>
 
@@ -72,6 +94,13 @@
     Die Seite aktualisiert sich alle 15 Minuten von selbst.
   </footer>
 </div>
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dlghead">
+    <h2 id="dlgTitle">Modell</h2>
+    <button type="button" id="dlgClose" aria-label="Schließen">✕</button>
+  </div>
+  <div id="dlgBody"></div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>
