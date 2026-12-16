@@ -75,7 +75,7 @@ app: {
 
   // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
   // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
-  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox", "blocks", "view-einstellungen", "places", "dz"].some(id => !$(id))) {
+  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox", "blocks", "view-einstellungen", "places", "dz", "vlearn"].some(id => !$(id))) {
     let tried = false;
     try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
     if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
@@ -315,9 +315,12 @@ app: {
   // Werte eines Modells holen (Open-Meteo hängt den Modellnamen an: temperature_2m_icon_seamless)
   const series = (block, v, m) => block[v + "_" + m.id] || [];
 
-  function combine(raw, city) {
+  function combine(raw, city, L) {
     const H = raw.hourly, D = raw.daily;
     const W = MODELS.map(m => m.eu && !inEurope(city) ? 1 : m.weight);
+    // Selbst gelernt: eigene Gewichte für Temperatur (WT) und Regen (WR) und eine Korrektur je Modell
+    const WT = L ? L.tw : W, WR = L ? L.rw : W;
+    const TB = L ? L.tb : MODELS.map(() => 0), HB = L ? L.hb : TB, LB = L ? L.lb : TB;
     const nowKey = (raw.current?.time || "").slice(0, 13);
     const start = Math.max(0, H.time.findIndex(t => t.slice(0, 13) >= nowKey));
     const isDay = series(H, "is_day", MODELS[0]).length ? series(H, "is_day", MODELS[0]) : H.is_day || [];
@@ -326,16 +329,16 @@ app: {
       const per = MODELS.map((m, mi) => ({
         temp: series(H, "temperature_2m", m)[i],
         rain: series(H, "precipitation", m)[i],
-        code: series(H, "weather_code", m)[i], w: W[mi]
+        code: series(H, "weather_code", m)[i], w: WR[mi], wt: WT[mi], tb: TB[mi]
       }));
       const ok = per.filter(x => x.temp != null);
       if (!ok.length) return null;
-      const temps = ok.map(x => x.temp), rains = ok.map(x => x.rain || 0), ws = ok.map(x => x.w);
+      const temps = ok.map(x => x.temp - x.tb), rains = ok.map(x => x.rain || 0), ws = ok.map(x => x.wt), wr = ok.map(x => x.w);
       const v = vote(ok.filter(x => x.code != null));
       return {
         t, per, n: ok.length,
         temp: wmedian(temps, ws), min: Math.min(...temps), max: Math.max(...temps),
-        rain: wmedian(rains, ws), rainMin: Math.min(...rains), rainMax: Math.max(...rains),
+        rain: wmedian(rains, wr), rainMin: Math.min(...rains), rainMax: Math.max(...rains),
         wet: rains.filter(x => x >= RAIN_HOUR).length,
         k: v.k, code: v.code, night: isDay[i] === 0, prob: null
       };
@@ -348,11 +351,11 @@ app: {
         rain: series(D, "precipitation_sum", m)[i],
         code: series(D, "weather_code", m)[i],
         wind: series(D, "wind_speed_10m_max", m)[i],
-        sun: series(D, "sunshine_duration", m)[i], w: W[mi]
+        sun: series(D, "sunshine_duration", m)[i], w: WT[mi], wr: WR[mi], hb: HB[mi], lb: LB[mi]
       }));
       const ok = per.filter(x => x.hi != null && x.lo != null);
       if (!ok.length) return null;
-      const ws = ok.map(x => x.w), his = ok.map(x => x.hi), los = ok.map(x => x.lo), rains = ok.map(x => x.rain || 0);
+      const ws = ok.map(x => x.w), his = ok.map(x => x.hi - x.hb), los = ok.map(x => x.lo - x.lb), rains = ok.map(x => x.rain || 0), wr = ok.map(x => x.wr);
       const v = vote(ok.filter(x => x.code != null));
       const [y, mo, d] = t.split("-").map(Number);
       const winds = ok.filter(x => x.wind != null), suns = ok.filter(x => x.sun != null);
@@ -360,7 +363,7 @@ app: {
         key: t, date: new Date(y, mo - 1, d), per, n: ok.length,
         hi: wmedian(his, ws), lo: wmedian(los, ws),
         hiMin: Math.min(...his), hiMax: Math.max(...his), loMin: Math.min(...los), loMax: Math.max(...los),
-        rain: wmedian(rains, ws), rainMax: Math.max(...rains), wet: rains.filter(x => x >= RAIN_DAY).length,
+        rain: wmedian(rains, wr), rainMax: Math.max(...rains), wet: rains.filter(x => x >= RAIN_DAY).length,
         wind: winds.length ? wmedian(winds.map(x => x.wind), winds.map(x => x.w)) : null,
         sun: suns.length ? wmedian(suns.map(x => x.sun), suns.map(x => x.w)) : null,
         spread: Math.max(Math.max(...his) - Math.min(...his), Math.max(...los) - Math.min(...los)),
@@ -369,7 +372,7 @@ app: {
     }).filter(Boolean);
     days.forEach(setAgree);
 
-    return { now: raw.current || {}, hours, start, days, weights: W, ens: null };
+    return { now: raw.current || {}, hours, start, days, weights: WT, learned: L || null, ens: null };
   }
 
   // Einigkeit: bei 3+ Modellen aus deren Spanne, sonst aus den Ensembles
@@ -735,6 +738,7 @@ app: {
   }
 
   let lastLoad = 0, busy = 0, retry, loading = false, failed = false;
+  let lastRaw = null, lastUV = null, lastEns = null, lastTime = "";
   async function refresh() {
     const c = cities[cur], ticket = ++busy;
     clearTimeout(retry);
@@ -750,16 +754,19 @@ app: {
       const raw = await getModels(c);
       if (ticket !== busy) return; // inzwischen wurde eine andere Stadt gewählt
       city = c;
-      data = combine(raw, c);
-      mergeUV(data, await uvP);
+      lastRaw = raw; lastUV = await uvP; lastEns = null;
+      data = combine(raw, c, learnedFor(c));
+      mergeUV(data, lastUV);
       renderAll();
+      learnToday(c); // einmal am Tag neu lernen (läuft im Hintergrund)
       lastLoad = Date.now(); loading = false; failed = false;
-      const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-      status(`Stand: ${time} Uhr · ${MODELS.length} Modelle verglichen · Ensembles laden …`);
+      lastTime = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+      status(`Stand: ${lastTime} Uhr · ${MODELS.length} Modelle verglichen · Ensembles laden …`);
       const ens = await ensP;
       if (ticket !== busy) return;
+      lastEns = ens || null;
       if (ens) { mergeEnsemble(data, ens); renderAll(); }
-      status(`Stand: ${time} Uhr · ${MODELS.length} Modelle` + (data.ens ? ` und ${data.ens.runs} Ensemble-Läufe verglichen` : " verglichen (Ensembles gerade nicht erreichbar)"));
+      showStatus();
     } catch (e) {
       if (ticket !== busy) return;
       loading = false; failed = true;
@@ -768,6 +775,20 @@ app: {
         : "Das Wetter konnte gerade nicht geladen werden. Prüf deine Internetverbindung – in einer Minute versuche ich es noch einmal.", true);
       retry = setTimeout(refresh, 60 * 1000);
     }
+  }
+
+  function showStatus() {
+    if (!data || !lastTime) return;
+    status(`Stand: ${lastTime} Uhr · ${MODELS.length} Modelle` + (data.ens ? ` und ${data.ens.runs} Ensemble-Läufe` : "") + " verglichen" +
+      (data.learned ? ` · Gewichte selbst gelernt aus ${data.learned.days} Tagen` : "") + (lastEns ? "" : " · Ensembles gerade nicht erreichbar"));
+  }
+  // Mit neu gelernten Werten alles neu zusammenrechnen, ohne neu zu laden
+  function rebuild() {
+    if (!lastRaw || !city) return;
+    data = combine(lastRaw, city, learnedFor(city));
+    mergeUV(data, lastUV);
+    if (lastEns) mergeEnsemble(data, lastEns);
+    renderAll(); showStatus();
   }
 
   function select(i) {
@@ -999,7 +1020,7 @@ app: {
   const PREV = "https://previous-runs-api.open-meteo.com/v1/forecast";
   const OBS = "https://api.brightsky.dev/weather";
   // Verglichen wird immer die Vorhersage vom Vortag
-  const LEADS = [1], PERIODS = [1, 3, 7, 14], VDAYS = 15, RAIN_DAY_V = 0.5;
+  const LEADS = [1], PERIODS = [1, 3, 7, 14], VDAYS = 45, RAIN_DAY_V = 0.5; // 45 Tage: 30 zum Lernen + 14 zum Prüfen
   const RAIN_H = 0.1, NEAR_H = 2; // ab 0,1 mm in einer Stunde zählt als Regen; ±2 Std. gilt als "knapp daneben"
   const vlead = 1;
   let vperiod = load("wetter-zeitraum", 7);
@@ -1009,6 +1030,7 @@ app: {
   const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const dm = k => { const [, m, d] = k.split("-"); return +d + "." + +m + "."; };
 
+  let vnone = "";
   async function loadCheck(c) {
     const key = c.lat + "," + c.lon;
     if (vres && vkey === key && Date.now() - vres.at < 3600e3) return renderCheck();
@@ -1024,7 +1046,7 @@ app: {
       if (ticket !== vbusy) return;
       const st = obs && pickStation(obs);
       if (!st) {
-        vres = null;
+        vres = null; vnone = key;
         $("vintro").innerHTML = `Für <b>${esc(c.name)}</b> gibt es keine Wetterstation mit Messwerten in der Nähe (bis 30 km). Ohne Messwerte kann die App die Vorhersagen nicht überprüfen.`;
         return;
       }
@@ -1046,7 +1068,7 @@ app: {
         : "Die Daten für den Check konnten gerade nicht geladen werden. Versuch es später noch mal.";
     }
   }
-  function clearCheck() { ["vtemp", "vrain"].forEach(id => $(id).innerHTML = ""); ["vhour", "vtlNames", "vtl"].forEach(id => $(id).innerHTML = ""); $("vseries").innerHTML = ""; }
+  function clearCheck() { ["vtemp", "vrain"].forEach(id => $(id).innerHTML = ""); ["vhour", "vtlNames", "vtl", "vlearn"].forEach(id => $(id).innerHTML = ""); $("vseries").innerHTML = ""; }
 
   // Die Station, von der die meisten Messwerte stammen – und nur deren Werte
   function pickStation(obs) {
@@ -1059,6 +1081,90 @@ app: {
     const s = [...src.values()].filter(x => stId(x) === best).sort((a, b) => (a.observation_type === "historical" ? -1 : 1))[0];
     const weather = obs.weather.filter(w => stId(src.get(w.source_id)) === best);
     return { name: s.station_name, lat: s.lat, lon: s.lon, height: s.height, dist: s.distance, weather };
+  }
+
+  // ---------- Selbstlernend ----------
+  // Aus den letzten 30 Tagen: Wie weit lag jedes Modell daneben, und ist es typischerweise zu warm oder zu kalt?
+  // Daraus: Gewichte (wer genauer war, zählt mehr; zwischen ×0,5 und ×3) und eine Korrektur je Modell.
+  const LEARN_DAYS = 30, LEARN_MIN_H = 240, W_MIN = 0.5, W_MAX = 3;
+  let learnOn = load("wetter-lernen", true) !== false;
+  const dayShift = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  function normW(raw) {
+    const ok = raw.filter(v => v != null), m = ok.length ? mean(ok) : 1;
+    return raw.map(v => v == null ? 1 : Math.min(W_MAX, Math.max(W_MIN, v / m)));
+  }
+  function learnFrom(rows, endDay) {
+    const from = dayShift(endDay, -LEARN_DAYS);
+    const rs = rows.filter(r => r.d < endDay && r.d >= from);
+    const byDay = new Map();
+    rs.forEach(r => { const x = byDay.get(r.d) || []; x.push(r); byDay.set(r.d, x); });
+    const out = { days: byDay.size, tb: [], hb: [], lb: [], tmae: [], rmae: [], n: [] };
+    MODELS.forEach((m, mi) => {
+      const t = rs.filter(r => r.t[mi] != null && r.o.t != null);
+      out.n[mi] = t.length;
+      if (t.length < LEARN_MIN_H) { out.tb[mi] = out.hb[mi] = out.lb[mi] = 0; out.tmae[mi] = out.rmae[mi] = null; return; }
+      const b = mean(t.map(r => r.t[mi] - r.o.t));
+      out.tb[mi] = b;
+      out.tmae[mi] = mean(t.map(r => Math.abs(r.t[mi] - b - r.o.t)));
+      // Höchst- und Tiefstwert je Tag getrennt, Regenmenge je Tag
+      const hi = [], lo = [], rain = [];
+      byDay.forEach(x => {
+        const tt = x.filter(r => r.t[mi] != null && r.o.t != null);
+        if (tt.length >= 20) {
+          hi.push(Math.max(...tt.map(r => r.t[mi])) - Math.max(...tt.map(r => r.o.t)));
+          lo.push(Math.min(...tt.map(r => r.t[mi])) - Math.min(...tt.map(r => r.o.t)));
+        }
+        const pp = x.filter(r => r.p[mi] != null && r.o.p != null);
+        if (pp.length >= 20) rain.push(Math.abs(pp.reduce((s, r) => s + r.p[mi], 0) - pp.reduce((s, r) => s + r.o.p, 0)));
+      });
+      out.hb[mi] = hi.length >= 7 ? mean(hi) : b;
+      out.lb[mi] = lo.length >= 7 ? mean(lo) : b;
+      out.rmae[mi] = rain.length >= 7 ? mean(rain) : null;
+    });
+    out.ok = out.tmae.filter(v => v != null).length >= 3;
+    out.tw = normW(out.tmae.map(v => v == null ? null : 1 / Math.max(0.3, v) ** 2));
+    out.rw = normW(out.rmae.map(v => v == null ? null : 1 / (v + 0.5) ** 2));
+    return out;
+  }
+  // Gelernte gemeinsame Vorhersage für eine Stunde
+  function learnedCons(r, P) {
+    const t = r.t.map((v, mi) => v == null ? null : [v - P.tb[mi], P.tw[mi]]).filter(Boolean);
+    const p = r.p.map((v, mi) => v == null ? null : [v, P.rw[mi]]).filter(Boolean);
+    return { ct: t.length >= 2 ? wmedian(t.map(x => x[0]), t.map(x => x[1])) : null, cp: p.length >= 2 ? wmedian(p.map(x => x[0]), p.map(x => x[1])) : null };
+  }
+  // Ehrlicher Test: jeder geprüfte Tag nutzt nur, was vor diesem Tag gelernt werden konnte
+  function addLearned(v) {
+    const rows = v.rows[1];
+    v.days.slice(-14).forEach(day => {
+      const P = learnFrom(rows, day);
+      rows.filter(r => r.d === day).forEach(r => { const x = P.ok ? learnedCons(r, P) : { ct: null, cp: null }; r.ctl = x.ct; r.cpl = x.cp; });
+    });
+    v.learned = v.days.length ? learnFrom(rows, dayShift(v.days[v.days.length - 1], 1)) : { ok: false };
+  }
+  const learnKey = c => c.lat.toFixed(2) + "," + c.lon.toFixed(2);
+  const todayStr = () => ymd(new Date());
+  function learnedFor(c) {
+    if (!learnOn) return null;
+    const x = load("wetter-gelernt", {})[learnKey(c)];
+    return x && x.p && x.p.ok && x.day >= dayShift(todayStr(), -3) ? x.p : null; // höchstens 3 Tage alt
+  }
+  let learning = null;
+  function learnToday(c) {
+    if (!learnOn || learning) return;
+    const x = load("wetter-gelernt", {})[learnKey(c)];
+    if (x && x.day === todayStr()) return; // heute schon gelernt (oder es gibt keine Station)
+    const key = c.lat + "," + c.lon;
+    learning = (async () => {
+      await loadCheck(c);
+      const v = vres && vkey === key ? vres : null;
+      if (!v && vnone !== key) return; // Fehler beim Laden: beim nächsten Mal noch mal versuchen
+      const L = v && v.learned.ok ? v.learned : null, rd = a => a.map(n => +n.toFixed(2));
+      const all = load("wetter-gelernt", {});
+      all[learnKey(c)] = { day: todayStr(), p: L && { ...L, tb: rd(L.tb), hb: rd(L.hb), lb: rd(L.lb), tmae: L.tmae.map(n => n == null ? null : +n.toFixed(2)), rmae: L.rmae.map(n => n == null ? null : +n.toFixed(2)), tw: rd(L.tw), rw: rd(L.rw) } };
+      save("wetter-gelernt", all);
+      if (city === c) rebuild();
+    })().finally(() => { learning = null; });
   }
 
   // Je Stunde: Messung, Vorhersage jedes Modells und gemeinsame Vorhersage – für jede Vorlaufzeit
@@ -1084,7 +1190,9 @@ app: {
       });
     });
     const days = [...new Set(idx.map(([k]) => k.slice(0, 10)))].sort();
-    return { at: Date.now(), rows, days, station: st };
+    const v = { at: Date.now(), rows, days, station: st };
+    addLearned(v);
+    return v;
   }
 
   // Fehler und Trefferquote für eine Vorlaufzeit im gewählten Zeitraum
@@ -1092,7 +1200,8 @@ app: {
     const days = vres.days.slice(-period), first = days[0];
     const rows = vres.rows[L].filter(r => r.d >= first);
     const who = [...MODELS.map((m, mi) => ({ name: m.name, ft: r => r.t[mi], fp: r => r.p[mi] })),
-      { name: "Gemeinsam", cons: true, ft: r => r.ct, fp: r => r.cp }];
+      { name: "Gemeinsam", cons: true, ft: r => r.ct, fp: r => r.cp },
+      { name: "Gelernt", cons: true, ft: r => r.ctl, fp: r => r.cpl }];
     const list = who.map(w => {
       let n = 0, ae = 0, bias = 0;
       const dsum = new Map();
@@ -1157,11 +1266,36 @@ app: {
     renderHourRain();
     drawSeries();
     drawTimeline();
+    renderLearn();
   }
+
+  // Was die App gelernt hat (letzte 30 Tage, Stand heute)
+  function renderLearn() {
+    $("learnBox").querySelectorAll("[data-learn]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.learn === "on") === learnOn)));
+    const L = vres && vres.learned;
+    if (!L || !L.ok) { $("vlearn").innerHTML = `<p class="empty">Hier gibt es noch zu wenige Tage mit Messwerten, um etwas zu lernen. Die App nutzt die festen Gewichte.</p>`; return; }
+    const corr = v => Math.abs(v) < 0.15 ? "–" : (v > 0 ? "−" : "+") + num(Math.abs(v)) + "°";
+    $("vlearn").innerHTML = `<p class="hint">Gelernt aus den letzten <b>${L.days} Tagen</b> an der Station ${esc(vres.station.name)}. ` +
+      (learnOn ? "Die Vorhersage auf der Startseite nutzt diese Werte." : "<b>Ausgeschaltet</b> – die Vorhersage nutzt die festen Gewichte.") + `</p>` +
+      `<div class="ltabwrap"><table class="ltab"><thead><tr><th>Modell</th><th>Gewicht<br>Temperatur</th><th>Korrektur<br>Höchst / Tiefst</th><th>Gewicht<br>Regen</th></tr></thead><tbody>` +
+      MODELS.map((m, mi) => L.tmae[mi] == null
+        ? `<tr><td>${esc(m.name)}</td><td colspan="3" class="nd">zu wenige Daten</td></tr>`
+        : `<tr><td>${esc(m.name)}</td><td><span class="lw" style="--w:${(L.tw[mi] / W_MAX * 100).toFixed(0)}%"></span>×${num(L.tw[mi])}</td>` +
+          `<td>${corr(L.hb[mi])} / ${corr(L.lb[mi])}</td><td><span class="lw" style="--w:${(L.rw[mi] / W_MAX * 100).toFixed(0)}%"></span>×${num(L.rw[mi])}</td></tr>`).join("") +
+      `</tbody></table></div><p class="hint">Gewicht: Wer zuletzt genauer war, zählt mehr (×1 = normal). Korrektur: So viel rechnet die App auf das Modell drauf (+) oder zieht ab (−), weil es hier zuletzt meist zu kalt oder zu warm lag.</p>`;
+  }
+  $("learnBox").addEventListener("click", e => {
+    const b = e.target.closest("[data-learn]");
+    if (!b) return;
+    learnOn = b.dataset.learn === "on"; save("wetter-lernen", learnOn);
+    renderLearn(); rebuild();
+    if (learnOn && city) learnToday(city);
+  });
+  $("learnBox").querySelectorAll("[data-learn]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.learn === "on") === learnOn)));
 
   // ---------- Regen nach Uhrzeit ----------
   const hourKey = (k, h) => new Date(Date.parse(k + ":00Z") + h * 3600e3).toISOString().slice(0, 13);
-  const WHO = () => [{ name: "Gemeinsam", cons: true, fp: r => r.cp }, ...MODELS.map((m, mi) => ({ name: m.name, fp: r => r.p[mi] }))];
+  const WHO = () => [{ name: "Gemeinsam", cons: true, fp: r => r.cp }, { name: "Gelernt", cons: true, fp: r => r.cpl }, ...MODELS.map((m, mi) => ({ name: m.name, fp: r => r.p[mi] }))];
 
   // Jede Stunde einordnen: Treffer, knapp daneben, verpasst, Fehlalarm (trocken/trocken zählt nicht)
   function hourStats(rows) {
@@ -1276,7 +1410,7 @@ app: {
       return d;
     };
     MODELS.forEach((m, mi) => s += `<path class="ml" d="${path(r => r.t[mi])}"/>`);
-    s += `<path class="cons" d="${path(r => r.ct)}"/><path class="obs" d="${path(r => r.o.t)}"/>`;
+    s += `<path class="cons" d="${path(r => r.ct)}"/><path class="lrn" d="${path(r => r.ctl)}"/><path class="obs" d="${path(r => r.o.t)}"/>`;
     s += `<line id="vsc" class="cursor" y1="${pad.t}" y2="${Hh - pad.b}" x1="-9" x2="-9"/>`;
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
     svg.innerHTML = s;
@@ -1287,7 +1421,7 @@ app: {
       $("vsc").setAttribute("x1", X(best)); $("vsc").setAttribute("x2", X(best));
       const d = new Date(best.d + "T12:00");
       $("vseriesOut").innerHTML = `<b>${WD[d.getDay()]}, ${dm(best.d)}, ${+best.k.slice(11, 13)} Uhr:</b> gemessen ${best.o.t == null ? "–" : num(best.o.t) + "°"}` +
-        (best.ct != null ? ` · gemeinsam ${num(best.ct)}°` : "") + " · " + MODELS.map((m, mi) => best.t[mi] == null ? "" : `${m.name} ${num(best.t[mi])}°`).filter(Boolean).join(" · ");
+        (best.ct != null ? ` · gemeinsam ${num(best.ct)}°` : "") + (best.ctl != null ? ` · gelernt ${num(best.ctl)}°` : "") + " · " + MODELS.map((m, mi) => best.t[mi] == null ? "" : `${m.name} ${num(best.t[mi])}°`).filter(Boolean).join(" · ");
     };
   }
   const checkObserver = new ResizeObserver(() => { if (view === "check") { drawSeries(); drawTimeline(); } });
@@ -1452,7 +1586,7 @@ app: {
     if (!vres || vkey !== c.lat + "," + c.lon) { el.innerHTML = esc($("vintro").textContent) + " <b>Zum Check ›</b>"; return; }
     const list = statsFor(1, 7).list.filter(x => x.mae != null && x.n >= 48);
     if (!list.length) { el.innerHTML = "Noch zu wenige Messwerte für einen Vergleich. <b>Zum Check ›</b>"; return; }
-    const models = list.filter(x => !x.cons).sort((a, b) => a.mae - b.mae), best = models[0], cons = list.find(x => x.cons);
+    const models = list.filter(x => !x.cons).sort((a, b) => a.mae - b.mae), best = models[0], cons = list.find(x => x.cons && x.name === (learnOn ? "Gelernt" : "Gemeinsam")) || list.find(x => x.cons);
     const rain = statsFor(1, 7).list.filter(x => !x.cons && x.acc != null).sort((a, b) => b.acc - a.acc)[0];
     el.innerHTML = `<span class="accmedal">🏆</span><span><b class="accname">${esc(best.name)}</b> war in den letzten 7 Tagen am genauesten: ` +
       `im Schnitt nur <b>${num(best.mae)}°</b> daneben` + (cons ? ` (gemeinsame Vorhersage: ${num(cons.mae)}°)` : "") + "." +
