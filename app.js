@@ -76,7 +76,7 @@ app: {
 
   // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
   // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
-  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox", "blocks", "cfg", "dz"].some(id => !$(id))) {
+  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox", "blocks", "view-einstellungen", "places", "dz"].some(id => !$(id))) {
     let tried = false;
     try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
     if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
@@ -483,9 +483,13 @@ app: {
 
   function renderCities() {
     $("cities").innerHTML = cities.map((c, i) =>
-      `<div class="chip${i === cur ? " on" : ""}"><button type="button" class="n" data-i="${i}" aria-pressed="${i === cur}">${esc(c.name)}</button>` +
-      (i === cur && cities.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="${esc(c.name)} entfernen">×</button>` : "") +
-      `</div>`).join("");
+      `<div class="chip${i === cur ? " on" : ""}"><button type="button" class="n" data-i="${i}" aria-pressed="${i === cur}">${esc(c.name)}</button></div>`).join("");
+    $("cities").hidden = cities.length < 2;
+    $("places").innerHTML = cities.map((c, i) =>
+      `<li class="${i === cur ? "on" : ""}"><button type="button" class="pn" data-i="${i}" aria-pressed="${i === cur}">` +
+      (c.gps ? `<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.3 7-12.5A7 7 0 0 0 5 9.5C5 14.7 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.5"/></svg>` : "") +
+      `${esc(c.name)}${i === cur ? " <small>ausgewählt</small>" : ""}</button>` +
+      (cities.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="${esc(c.name)} entfernen">×</button>` : "") + `</li>`).join("");
   }
 
   // Ruhiger Himmel (Shader) hinter dem oberen Teil der Startseite
@@ -816,7 +820,7 @@ app: {
     if (i < 0) cities.push(c), i = cities.length - 1;
     else if (c.gps) cities[i] = c;
     save("wetter-staedte", cities);
-    select(i);
+    select(i);    if (view === "einstellungen") location.hash = "jetzt";
   }
 
   // ---------- Regenradar (Deutscher Wetterdienst) ----------
@@ -1351,10 +1355,7 @@ app: {
         `<button type="button" class="tg" data-tg="${i}" aria-pressed="${x.on}" aria-label="${esc(b.name)} ${x.on ? "ausblenden" : "anzeigen"}">${x.on ? "−" : "+"}</button></li>`;
     }).join("");
   }
-  $("cfgBtn").addEventListener("click", () => { renderCfg(); const d = $("cfg"); d.showModal ? d.showModal() : d.setAttribute("open", ""); });
-  $("cfgClose").addEventListener("click", () => $("cfg").close());
-  $("cfg").addEventListener("click", e => {
-    if (e.target === $("cfg")) return $("cfg").close();
+  $("cfgList").addEventListener("click", e => {
     const mv = e.target.closest("[data-mv]"), tg = e.target.closest("[data-tg]");
     if (mv) {
       const [i, d] = mv.dataset.mv.split(",").map(Number), j = i + d;
@@ -1415,13 +1416,20 @@ app: {
     if (again) again.focus();
   });
   $("designReset").addEventListener("click", () => { design = { ...window.DESIGN_DEFAULT }; setDesign({}); });
+  // Einstellungen: Ort, Startseite, Design, Info
+  const PANES = { ort: "paneOrt", start: "paneStart", design: "paneDesign", info: "paneInfo" };
+  let pane = "ort";
+  function showPane(p) {
+    pane = PANES[p] ? p : "ort";
+    document.querySelectorAll("#cfgTabs button").forEach(x => x.setAttribute("aria-pressed", x.dataset.tab === pane));
+    Object.entries(PANES).forEach(([k, id]) => { $(id).hidden = k !== pane; });
+    if (pane === "start") renderCfg();
+    if (pane === "design") renderDesign();
+    if (pane === "info") renderInfo();
+  }
   $("cfgTabs").addEventListener("click", e => {
     const b = e.target.closest("[data-tab]");
-    if (!b) return;
-    document.querySelectorAll("#cfgTabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
-    $("paneStart").hidden = b.dataset.tab !== "start";
-    $("paneDesign").hidden = b.dataset.tab !== "design";
-    if (b.dataset.tab === "design") renderDesign();
+    if (b) showPane(b.dataset.tab);
   });
 
   function renderHome() {
@@ -1508,16 +1516,25 @@ app: {
   }).observe($("blocks"));
 
   // ---------- Menüpunkte ----------
-  const VIEWS = ["jetzt", "tage", "radar", "verlauf", "check", "info"];
+  // Untere Leiste: vier Reiter. „Vorschau“ fasst Tage, Stunden-Verlauf und Radar zusammen.
+  const VIEWS = ["jetzt", "tage", "verlauf", "radar", "check", "einstellungen"];
+  const TABS = ["jetzt", "vorschau", "check", "einstellungen"];
+  const tabOf = v => ["tage", "verlauf", "radar"].includes(v) ? "vorschau" : v;
+  const FIRST = { jetzt: "jetzt", vorschau: "tage", check: "check", einstellungen: "einstellungen" };
   let view = "";
   function route() {
-    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "jetzt";
+    let h = location.hash.slice(1);
+    if (h === "info") { showPane("info"); h = "einstellungen"; history.replaceState(null, "", "#einstellungen"); }
+    const v = VIEWS.includes(h) ? h : "jetzt";
     if (v === view) return;
     const first = !view, dir = first ? 0 : Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view));
     view = v;
     document.documentElement.dataset.view = v;
     document.querySelectorAll(".view").forEach(s => { s.hidden = s.dataset.view !== v; });
-    document.querySelectorAll("#nav a").forEach(a => a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    document.querySelectorAll("#nav a").forEach(a => a.dataset.tab === tabOf(v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    if (tabOf(v) === "vorschau") $("nav").querySelector('[data-tab="vorschau"]').href = "#" + v; // Vorschau merkt sich die Unterseite
+    if (v === "einstellungen") showPane(pane);
+    setMini(false);
     if (v !== "radar") radar.stop();
     if (v === "radar") radar.show();
     if (v === "verlauf") drawChart();
@@ -1533,7 +1550,7 @@ app: {
 
   // Wischen nach links/rechts wechselt den Menüpunkt
   // (nicht auf Karte, Diagrammen und Leisten, die man selbst seitlich schiebt)
-  const NOSWIPE = "#map, svg, .hours, .cities, .tlscroll, .seg, input, dialog, .nav, .results, .radarbar";
+  const NOSWIPE = "#map, svg, .hours, .cities, .tlscroll, .seg, input, dialog, .tabbar, .results, .radarbar";
   let sw = null;
   document.addEventListener("touchstart", e => {
     const t = e.touches[0];
@@ -1546,20 +1563,25 @@ app: {
     const ok = Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - sw.at < 700;
     sw = null;
     if (!ok) return;
-    const i = VIEWS.indexOf(view) + (dx < 0 ? 1 : -1);
-    if (i >= 0 && i < VIEWS.length) location.hash = VIEWS[i];
+    const i = TABS.indexOf(tabOf(view)) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < TABS.length) location.hash = FIRST[TABS[i]];
   }, { passive: true });
   setInterval(() => { if (view === "radar" && radar.map && Date.now() - radar.loadedAt > 5 * 60000) updateNowcast(cities[cur]); }, 60000);
 
   // ---------- Bedienung ----------
   $("cities").addEventListener("click", e => {
+    const b = e.target.closest("button[data-i]");
+    if (b) select(+b.dataset.i);
+  });
+  $("places").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.del) {
-      cities.splice(+b.dataset.del, 1);
+      const d = +b.dataset.del;
+      cities.splice(d, 1);
       save("wetter-staedte", cities);
-      select(Math.max(0, cur - 1));
-    } else select(+b.dataset.i);
+      select(Math.max(0, d <= cur ? cur - 1 : cur));
+    } else { select(+b.dataset.i); location.hash = "jetzt"; }
   });
 
   $("report").addEventListener("click", e => {
@@ -1656,11 +1678,16 @@ app: {
     if (!document.hidden && Date.now() - lastLoad > 10 * 60 * 1000) refresh();
   });
 
-  // Leiste genau über dem Menü platzieren (Handy: Menü unten fest)
-  new ResizeObserver(() => {
-    const n = $("nav"), fixed = getComputedStyle(n).position === "fixed";
-    document.documentElement.style.setProperty("--navh", (fixed ? n.offsetHeight : 0) + "px");
-  }).observe($("nav"));
+  // Untere Leiste: beim Runterscrollen klein (nur Symbole), beim Hochscrollen wieder groß – wie bei iOS
+  function setMini(on) { $("nav").classList.toggle("mini", on); document.documentElement.classList.toggle("navmini", on); }
+  let lastY = scrollY;
+  addEventListener("scroll", () => {
+    const y = scrollY, dy = y - lastY;
+    if (Math.abs(dy) < 8) return;
+    setMini(dy > 0 && y > 80 && y + innerHeight < document.documentElement.scrollHeight - 40);
+    lastY = y;
+  }, { passive: true });
+  $("nav").addEventListener("click", e => { if (e.target.closest("[aria-current]") && $("nav").classList.contains("mini")) { e.preventDefault(); setMini(false); } });
 
   applyLayout();
   route();

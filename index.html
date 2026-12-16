@@ -16,32 +16,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Outfit:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="design.js?v=3"></script>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <canvas id="skyfx" class="skyfx" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
-    <div class="toprow"><h1>Mein Wetter</h1>
-      <button type="button" class="gear" id="cfgBtn" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-    </div>
-    <form id="search" role="search" autocomplete="off">
-      <input id="q" type="search" placeholder="Stadt suchen …" aria-label="Stadt suchen">
-      <button type="button" id="locate">Mein Standort</button>
-      <div id="results" class="results" hidden></div>
-    </form>
+    <div class="toprow"><h1>Mein Wetter</h1></div>
   </header>
 
   <div class="cities" id="cities" role="group" aria-label="Meine Städte"></div>
 
-  <nav class="nav" id="nav" aria-label="Bereiche">
-    <a href="#jetzt" data-view="jetzt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Startseite</a>
-    <a href="#tage" data-view="tage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Tage</a>
-    <a href="#radar" data-view="radar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Radar</a>
-    <a href="#verlauf" data-view="verlauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg>Verlauf</a>
-    <a href="#check" data-view="check"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Check</a>
-    <a href="#info" data-view="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Info</a>
-  </nav>
 
   <p class="status" id="status"></p>
   <button type="button" class="upd" id="upd" aria-live="polite" title="Jetzt aktualisieren">Lädt …</button>
@@ -110,6 +95,11 @@
 
   <!-- ===== Verlauf ===== -->
   <section class="view" id="view-verlauf" data-view="verlauf" hidden>
+    <div class="seg subnav" role="group" aria-label="Vorschau wählen">
+      <a href="#tage">Tage</a>
+      <a href="#verlauf" aria-current="page">Stunden</a>
+      <a href="#radar">Radar</a>
+    </div>
     <div class="headrow">
       <h2>Die nächsten 48 Stunden</h2>
       <div class="seg" id="tabs" role="group" aria-label="Kurve wählen">
@@ -130,6 +120,11 @@
 
   <!-- ===== Tage ===== -->
   <section class="view" id="view-tage" data-view="tage" hidden>
+    <div class="seg subnav" role="group" aria-label="Vorschau wählen">
+      <a href="#tage" aria-current="page">Tage</a>
+      <a href="#verlauf">Stunden</a>
+      <a href="#radar">Radar</a>
+    </div>
     <div class="headrow">
       <h2>Die nächsten Tage</h2>
       <div class="seg" id="spanBox" role="group" aria-label="Zeitraum wählen">
@@ -150,6 +145,11 @@
 
   <!-- ===== Radar ===== -->
   <section class="view" id="view-radar" data-view="radar" hidden>
+    <div class="seg subnav" role="group" aria-label="Vorschau wählen">
+      <a href="#tage">Tage</a>
+      <a href="#verlauf">Stunden</a>
+      <a href="#radar" aria-current="page">Radar</a>
+    </div>
     <div class="headrow">
       <h2>Regenradar</h2>
       <span class="hint" id="radarTime"></span>
@@ -225,8 +225,35 @@
     <p class="hint">Messwerte: Wetterstationen des Deutschen Wetterdienstes über Bright Sky. Alte Vorhersagen: Open-Meteo. Eine Station misst an einem Punkt, ein Modell rechnet für ein Gebiet von einigen Kilometern – kleine Abweichungen sind deshalb ganz normal.</p>
   </section>
 
-  <!-- ===== Info ===== -->
-  <section class="view" id="view-info" data-view="info" hidden>
+  <!-- ===== Einstellungen ===== -->
+  <section class="view" id="view-einstellungen" data-view="einstellungen" hidden>
+    <h2 class="vh">Einstellungen</h2>
+    <div class="seg cfgtabs" id="cfgTabs" role="group" aria-label="Bereich wählen">
+      <button type="button" data-tab="ort" aria-pressed="true">Ort</button>
+      <button type="button" data-tab="start" aria-pressed="false">Startseite</button>
+      <button type="button" data-tab="design" aria-pressed="false">Design</button>
+      <button type="button" data-tab="info" aria-pressed="false">Info</button>
+    </div>
+    <div id="paneOrt">
+      <form id="search" role="search" autocomplete="off">
+        <input id="q" type="search" placeholder="Stadt suchen …" aria-label="Stadt suchen">
+        <button type="button" id="locate">Mein Standort</button>
+        <div id="results" class="results" hidden></div>
+      </form>
+      <p class="hint">Tipp einen Ort an, um sein Wetter zu sehen. Mit × entfernst du ihn. Oben auf „Jetzt“ kannst du zwischen deinen Orten wechseln.</p>
+      <ul class="places" id="places"></ul>
+    </div>
+    <div id="paneStart" hidden>
+      <p class="hint">Mit <b>+</b> und <b>−</b> zeigst oder versteckst du einen Baustein, mit den Pfeilen änderst du die Reihenfolge. Das große Wetterbild bleibt immer oben.</p>
+      <ol class="cfglist" id="cfgList"></ol>
+      <button type="button" class="cfgreset" id="cfgReset">Startseite zurücksetzen</button>
+    </div>
+    <div id="paneDesign" hidden>
+      <p class="hint">Alles wirkt sofort. Gespeichert wird nur auf diesem Gerät – jeder kann sich seine App selbst gestalten.</p>
+      <div class="dz" id="dz"></div>
+      <button type="button" class="cfgreset" id="designReset">Design zurücksetzen</button>
+    </div>
+    <div id="paneInfo" hidden>
     <section class="how">
       <h2>So entsteht die Vorhersage</h2>
       <ol class="steps">
@@ -242,6 +269,7 @@
       <h2>Die Modelle</h2>
       <div class="mlist" id="mlist"></div>
     </section>
+    </div>
   </section>
   </main>
 
@@ -251,27 +279,12 @@
     Die Seite aktualisiert sich alle 15 Minuten von selbst.
   </footer>
 </div>
-<dialog id="cfg" aria-labelledby="cfgTitle">
-  <div class="dlghead">
-    <h2 id="cfgTitle">Einstellungen</h2>
-    <button type="button" id="cfgClose" aria-label="Schließen">✕</button>
-  </div>
-  <div class="seg cfgtabs" id="cfgTabs" role="group" aria-label="Bereich wählen">
-    <button type="button" data-tab="start" aria-pressed="true">Startseite</button>
-    <button type="button" data-tab="design" aria-pressed="false">Design</button>
-  </div>
-  <div id="paneStart">
-    <p class="hint">Mit <b>+</b> und <b>−</b> zeigst oder versteckst du einen Baustein, mit den Pfeilen änderst du die Reihenfolge. Das große Wetterbild bleibt immer oben.</p>
-    <ol class="cfglist" id="cfgList"></ol>
-    <button type="button" class="cfgreset" id="cfgReset">Startseite zurücksetzen</button>
-  </div>
-  <div id="paneDesign" hidden>
-    <p class="hint">Alles wirkt sofort. Gespeichert wird nur auf diesem Gerät – jeder kann sich seine App selbst gestalten.</p>
-    <div class="dz" id="dz"></div>
-    <button type="button" class="cfgreset" id="designReset">Design zurücksetzen</button>
-  </div>
-</dialog>
-
+<nav class="tabbar" id="nav" aria-label="Bereiche">
+  <a href="#jetzt" data-tab="jetzt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Jetzt</span></a>
+  <a href="#tage" data-tab="vorschau"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Vorschau</span></a>
+  <a href="#check" data-tab="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg><span>Check</span></a>
+  <a href="#einstellungen" data-tab="einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Einstellungen</span></a>
+</nav>
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="dlghead">
     <h2 id="dlgTitle">Modell</h2>
@@ -280,7 +293,7 @@
   <div id="dlgBody"></div>
 </dialog>
 <script src="sky.js?v=1"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>
