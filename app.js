@@ -803,8 +803,9 @@ app: {
   // 3. Für den gewählten Zeitraum (ganze, abgeschlossene Tage) vergleichen
   const PREV = "https://previous-runs-api.open-meteo.com/v1/forecast";
   const OBS = "https://api.brightsky.dev/weather";
-  // Verglichen wird immer die Vorhersage vom Vortag; die Kurve zeigt zusätzlich längere Vorläufe
-  const LEADS = [1, 2, 3, 5, 7], PERIODS = [1, 3, 7, 14], VDAYS = 15, RAIN_DAY_V = 0.5;
+  // Verglichen wird immer die Vorhersage vom Vortag
+  const LEADS = [1], PERIODS = [1, 3, 7, 14], VDAYS = 15, RAIN_DAY_V = 0.5;
+  const RAIN_H = 0.1, NEAR_H = 2; // ab 0,1 mm in einer Stunde zählt als Regen; ±2 Std. gilt als "knapp daneben"
   const vlead = 1;
   let vperiod = load("wetter-zeitraum", 7);
   if (!PERIODS.includes(vperiod)) vperiod = 7;
@@ -812,7 +813,6 @@ app: {
 
   const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const dm = k => { const [, m, d] = k.split("-"); return +d + "." + +m + "."; };
-  const leadText = L => L === 1 ? "1 Tag" : L + " Tage";
 
   async function loadCheck(c) {
     const key = c.lat + "," + c.lon;
@@ -851,7 +851,7 @@ app: {
         : "Die Daten für den Check konnten gerade nicht geladen werden. Versuch es später noch mal.";
     }
   }
-  function clearCheck() { ["vtemp", "vrain"].forEach(id => $(id).innerHTML = ""); $("vlead").innerHTML = ""; $("vseries").innerHTML = ""; }
+  function clearCheck() { ["vtemp", "vrain"].forEach(id => $(id).innerHTML = ""); ["vhour", "vtlNames", "vtl"].forEach(id => $(id).innerHTML = ""); $("vseries").innerHTML = ""; }
 
   // Die Station, von der die meisten Messwerte stammen – und nur deren Werte
   function pickStation(obs) {
@@ -957,48 +957,95 @@ app: {
       `<small>${x === bestR ? "<em>am genauesten</em> · " : ""}${x.ok} von ${x.days} ${x.days === 1 ? "Tag" : "Tagen"} richtig · ${x.miss}× Regen verpasst · ${x.fa}× Fehlalarm</small></div>`).join("")
       : `<p class="empty">Keine vollständigen Regendaten.</p>`;
 
-    drawLead();
+    renderHourRain();
     drawSeries();
+    drawTimeline();
   }
 
-  // Fehler nach Vorlaufzeit (im gewählten Zeitraum): eine Linie pro Modell
-  function drawLead() {
-    const svg = $("vlead");
-    if (!vres || !svg.clientWidth) return;
-    const W = svg.clientWidth, Hh = 240, pad = { l: 40, r: 70, t: 14, b: 30 };
-    const per = LEADS.map(L => statsFor(L, vperiod).list);
-    const who = per[0].map((x, i) => ({ name: x.name, cons: x.cons, v: per.map(l => l[i].n >= Math.min(48, vperiod * 20) ? l[i].mae : null) }));
-    const all = who.flatMap(w => w.v).filter(v => v != null);
-    if (!all.length) { svg.innerHTML = ""; return; }
-    const hi = Math.ceil(Math.max(...all) * 2) / 2 + .5;
-    const X = i => pad.l + i / (LEADS.length - 1) * (W - pad.l - pad.r), Y = v => pad.t + (hi - v) / hi * (Hh - pad.t - pad.b);
-    let s = "";
-    for (let v = 0; v <= hi + 1e-9; v += hi > 4 ? 1 : .5)
-      s += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end">${num(v)}°</text>`;
-    LEADS.forEach((L, i) => s += `<text class="ax" x="${X(i)}" y="${Hh - 8}" text-anchor="middle">${leadText(L)}</text>`);
-    const models = who.filter(w => !w.cons), cons = who.find(w => w.cons);
-    const best = models.slice().sort((a, b) => (a.v[0] ?? 99) - (b.v[0] ?? 99))[0];
-    const line = (w, cls) => {
-      const p = w.v.map((v, i) => v == null ? null : `${X(i)},${Y(v)}`).filter(Boolean);
-      return p.length > 1 ? `<polyline class="${cls}" points="${p.join(" ")}"/>` : "";
-    };
-    models.forEach(w => { if (w !== best) s += line(w, "ml"); });
-    s += line(best, "best") + line(cons, "cons");
-    const lastOf = w => { for (let i = w.v.length - 1; i >= 0; i--) if (w.v[i] != null) return i; return -1; };
-    [[best, "#e8590c"], [cons, "var(--blue)"]].forEach(([w, col], j) => {
-      const i = lastOf(w);
-      if (i >= 0) s += `<text class="tag" x="${X(i) + 6}" y="${Y(w.v[i]) + 4 + (j ? 12 : -4)}" fill="${col}">${esc(w.cons ? "Gemeinsam" : w.name)}</text>`;
+  // ---------- Regen nach Uhrzeit ----------
+  const hourKey = (k, h) => new Date(Date.parse(k + ":00Z") + h * 3600e3).toISOString().slice(0, 13);
+  const WHO = () => [{ name: "Gemeinsam", cons: true, fp: r => r.cp }, ...MODELS.map((m, mi) => ({ name: m.name, fp: r => r.p[mi] }))];
+
+  // Jede Stunde einordnen: Treffer, knapp daneben, verpasst, Fehlalarm (trocken/trocken zählt nicht)
+  function hourStats(rows) {
+    const byK = new Map(rows.map(r => [r.k, r]));
+    const wet = v => v != null && v >= RAIN_H;
+    const nearBy = (k, f) => { for (let h = -NEAR_H; h <= NEAR_H; h++) { const x = byK.get(hourKey(k, h)); if (x && wet(f(x))) return true; } return false; };
+    return WHO().map(w => {
+      let hit = 0, near = 0, miss = 0, fa = 0;
+      rows.forEach(r => {
+        const f = w.fp(r), o = r.o.p;
+        if (f == null || o == null) return;
+        const fr = wet(f), orr = wet(o);
+        if (fr && orr) hit++;
+        else if (orr) nearBy(r.k, w.fp) ? near++ : miss++;
+        else if (fr) nearBy(r.k, x => x.o.p) ? near++ : fa++;
+      });
+      const n = hit + near + miss + fa;
+      return { name: w.name, cons: !!w.cons, hit, near, miss, fa, n, exact: n ? hit / n : null, close: n ? (hit + near) / n : null };
     });
-    s += `<line id="vlc" class="cursor" y1="${pad.t}" y2="${Hh - pad.b}" x1="-9" x2="-9"/>`;
+  }
+
+  function renderHourRain() {
+    const { rows } = statsFor(vlead, vperiod);
+    const obsWet = rows.filter(r => r.o.p != null && r.o.p >= RAIN_H).length;
+    const list = hourStats(rows).filter(x => x.n > 0).sort((a, b) => b.exact - a.exact || b.close - a.close);
+    if (!list.length) { $("vhour").innerHTML = `<p class="empty">In diesem Zeitraum hat es nicht geregnet, und kein Modell hat Regen vorhergesagt – alle lagen richtig.</p>`; return; }
+    const best = list.find(x => !x.cons);
+    const pc = (a, n) => (a / n * 100).toFixed(1) + "%";
+    $("vhour").innerHTML = `<p class="hsum">Gemessen: <b>${obsWet} ${obsWet === 1 ? "Stunde" : "Stunden"} mit Regen</b> in ${vperiod === 1 ? "einem Tag" : vperiod + " Tagen"}.</p>` + list.map(x =>
+      `<div class="r${x === best ? " best" : ""}${x.cons ? " cons" : ""}"><b>${esc(x.name)}</b>` +
+      `<span class="bar stack">${[["sh", x.hit], ["sn", x.near], ["sm", x.miss], ["sf", x.fa]].filter(a => a[1]).map(([c, a]) => `<i class="${c}" style="width:${pc(a, x.n)}"></i>`).join("")}</span>` +
+      `<span class="v">${r(x.exact * 100)}&nbsp;%</span>` +
+      `<small>${x === best ? "<em>am genauesten</em> · " : ""}${x.hit} Treffer · ${x.near} knapp daneben · ${x.miss} verpasst · ${x.fa} Fehlalarm – mit ±2 Std. ${r(x.close * 100)} %</small></div>`).join("");
+  }
+
+  // Zeitleiste: eine Zeile für die Messung, darunter je Modell; jedes Kästchen = 1 Stunde
+  function drawTimeline() {
+    const svg = $("vtl"), box = $("vtlScroll");
+    if (!vres || !box.clientWidth) return;
+    const { rows } = statsFor(vlead, vperiod);
+    if (!rows.length) { svg.innerHTML = ""; $("vtlNames").innerHTML = ""; return; }
+    const lines = [{ name: "Gemessen", obs: true, fp: r => r.o.p }, ...WHO()];
+    const t0 = Date.parse(rows[0].k + ":00Z"), hours = Math.round((Date.parse(rows[rows.length - 1].k + ":00Z") - t0) / 3600e3) + 1;
+    const cw = Math.max(box.clientWidth / hours, 6), W = Math.ceil(cw * hours);
+    const top = 22, rh = 22, gap = 4, Hh = top + lines.length * (rh + gap) + 4;
+    const X = r => (Date.parse(r.k + ":00Z") - t0) / 3600e3 * cw;
+    const Y = i => top + i * (rh + gap) + (i ? 6 : 0); // Messung etwas abgesetzt
+    const lvl = v => v >= 4 ? 3 : v >= 1 ? 2 : v >= RAIN_H ? 1 : 0;
+    let s = "";
+    // Tage und Uhrzeiten
+    let lastLabelX = -99;
+    for (let h = 0; h < hours; h++) {
+      const k = new Date(t0 + h * 3600e3).toISOString().slice(0, 13), hh = +k.slice(11, 13), x = h * cw;
+      if (hh === 0 && h) s += `<line class="midnight" x1="${x}" x2="${x}" y1="${top - 4}" y2="${Hh}"/>`;
+      const label = hh === 0 ? dm(k.slice(0, 10)) : (cw * 6 >= 34 && hh % 6 === 0 ? hh + "h" : "");
+      if (label && x - lastLabelX > 36 && x < W - 20) { s += `<text class="ax${hh === 0 ? " day" : ""}" x="${x + 3}" y="14">${label}</text>`; lastLabelX = x; }
+    }
+    // Hintergrund: wann es wirklich geregnet hat
+    rows.forEach(r => { if (r.o.p != null && r.o.p >= RAIN_H) s += `<rect class="wetcol" x="${X(r)}" y="${Y(1) - 3}" width="${cw}" height="${Hh - Y(1)}"/>`; });
+    lines.forEach((l, i) => {
+      s += `<rect class="lane" x="0" y="${Y(i)}" width="${W}" height="${rh}" rx="4"/>`;
+      rows.forEach(r => { const v = l.fp(r), q = v == null ? 0 : lvl(v); if (q) s += `<rect class="c${q}${l.obs ? " o" : ""}" x="${X(r) + .5}" y="${Y(i)}" width="${Math.max(cw - 1, 1)}" height="${rh}"/>`; });
+    });
+    s += `<line id="vtc" class="cursor" y1="${top - 4}" y2="${Hh}" x1="-9" x2="-9"/>`;
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+    svg.style.width = W + "px"; svg.style.height = Hh + "px";
     svg.innerHTML = s;
-    svg.onpointermove = e => {
+    $("vtlNames").innerHTML = lines.map((l, i) => `<span class="${l.obs ? "o" : l.cons ? "c" : ""}" style="top:${Y(i)}px;height:${rh}px">${esc(l.name)}</span>`).join("");
+    $("vtlNames").style.height = Hh + "px";
+    if (box.dataset.p !== String(vperiod)) { box.scrollLeft = W; box.dataset.p = vperiod; } // neueste Stunden zuerst zeigen
+    const show = e => {
       const rect = svg.getBoundingClientRect(), x = (e.clientX - rect.left) / rect.width * W;
-      const i = Math.max(0, Math.min(LEADS.length - 1, Math.round((x - pad.l) / (W - pad.l - pad.r) * (LEADS.length - 1))));
-      $("vlc").setAttribute("x1", X(i)); $("vlc").setAttribute("x2", X(i));
-      const vals = who.filter(w => w.v[i] != null).sort((a, b) => a.v[i] - b.v[i]);
-      $("vleadOut").innerHTML = `<b>${leadText(LEADS[i])} vorher:</b> ` + vals.map(w => `${esc(w.name)} ${num(w.v[i])}°`).join(" · ");
+      let best = rows[0];
+      rows.forEach(r => { if (Math.abs(X(r) + cw / 2 - x) < Math.abs(X(best) + cw / 2 - x)) best = r; });
+      const cx = X(best) + cw / 2;
+      $("vtc").setAttribute("x1", cx); $("vtc").setAttribute("x2", cx);
+      const d = new Date(best.d + "T12:00"), h = +best.k.slice(11, 13), mm = v => v == null ? "–" : v < 0.05 ? "trocken" : num(v) + " mm";
+      $("vtlOut").innerHTML = `<b>${WD[d.getDay()]}, ${dm(best.d)}, ${(h + 23) % 24}–${h} Uhr: gemessen ${mm(best.o.p)}</b> · ` +
+        WHO().map(w => `${esc(w.name)} ${mm(w.fp(best))}`).join(" · ");
     };
+    svg.onpointermove = show; svg.onpointerdown = show;
   }
 
   // Messung gegen Vorhersage im gewählten Zeitraum (gewählte Vorlaufzeit)
@@ -1046,8 +1093,8 @@ app: {
         (best.ct != null ? ` · gemeinsam ${num(best.ct)}°` : "") + " · " + MODELS.map((m, mi) => best.t[mi] == null ? "" : `${m.name} ${num(best.t[mi])}°`).filter(Boolean).join(" · ");
     };
   }
-  const checkObserver = new ResizeObserver(() => { if (view === "check") { drawLead(); drawSeries(); } });
-  checkObserver.observe($("vlead"));
+  const checkObserver = new ResizeObserver(() => { if (view === "check") { drawSeries(); drawTimeline(); } });
+  checkObserver.observe($("vseries"));
 
   $("periodBox").addEventListener("click", e => {
     const b = e.target.closest("button[data-period]");

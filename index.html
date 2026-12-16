@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div class="wrap">
@@ -152,12 +152,23 @@
       </section>
     </div>
 
-    <h2>Je weiter voraus, desto ungenauer</h2>
-    <p class="hint">Dieselben Tage – aber mit Vorhersagen, die 1, 2, 3, 5 oder 7 Tage vorher gemacht wurden.</p>
+    <h2>Regen nach Uhrzeit</h2>
+    <p class="hint">Stunde für Stunde: Wann hat es an der Station wirklich geregnet – und wann hatten die Modelle am Vortag Regen vorhergesagt?</p>
     <div class="chartbox">
-      <svg id="vlead" role="img" aria-label="Mittlerer Temperaturfehler nach Vorlaufzeit"></svg>
-      <p class="readout" id="vleadOut">Fahr über die Kurve, um die Werte zu sehen.</p>
+      <div class="tl">
+        <div class="tlnames" id="vtlNames"></div>
+        <div class="tlscroll" id="vtlScroll"><svg id="vtl" role="img" aria-label="Regenstunden: gemessen und vorhergesagt"></svg></div>
+      </div>
+      <p class="keys"><span class="key"><i class="ktb"></i>gemessener Regen</span> <span class="key"><i class="kt1"></i><i class="kt2"></i><i class="kt3"></i>vorhergesagter Regen: wenig, ab 1 mm, ab 4 mm pro Stunde</span></p>
+      <p class="readout" id="vtlOut">Fahr über die Streifen oder tipp drauf, um die Werte zu sehen.</p>
     </div>
+
+    <section class="vcard vhourcard">
+      <h3>Regen zur richtigen Stunde</h3>
+      <p class="hint">Gezählt werden nur Stunden, in denen es geregnet hat oder Regen vorhergesagt war. Stunden, die trocken waren und trocken vorhergesagt, zählen nicht mit.</p>
+      <p class="keys hkeys"><span class="key"><i class="kh"></i>Treffer: richtige Stunde</span> <span class="key"><i class="kn"></i>knapp daneben (bis 2 Std. zu früh oder zu spät)</span> <span class="key"><i class="kmi"></i>Regen verpasst</span> <span class="key"><i class="kfa"></i>Fehlalarm</span></p>
+      <div class="rank hrank" id="vhour"></div>
+    </section>
 
     <h2 id="vseriesTitle">Vorhersage gegen Messung</h2>
     <div class="chartbox">
@@ -201,6 +212,6 @@
   </div>
   <div id="dlgBody"></div>
 </dialog>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
