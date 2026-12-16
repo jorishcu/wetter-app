@@ -504,7 +504,7 @@ dialog::backdrop { background: rgba(8, 20, 40, .55); }
    Beim Runterscrollen schrumpft sie auf die Symbole, beim Hochscrollen kommt sie zurück. */
 :root { --navh: 64px; }
 :root.navmini { --navh: 50px; }
-body { padding-bottom: calc(var(--navh) + 70px + env(safe-area-inset-bottom, 0px)); }
+body { padding-bottom: calc(var(--navh) + 36px + env(safe-area-inset-bottom, 0px)); }
 .tabbar {
   --glass: light-dark(rgba(255,255,255,.52), rgba(28,34,48,.5));
   --rim: light-dark(rgba(255,255,255,.85), rgba(255,255,255,.2));

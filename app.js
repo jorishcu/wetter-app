@@ -4,7 +4,6 @@ app: {
   const API = "https://api.open-meteo.com/v1/forecast";
   const ENS = "https://ensemble-api.open-meteo.com/v1/ensemble";
   const GEO = "https://geocoding-api.open-meteo.com/v1/search";
-  const REFRESH_MIN = 15;
   const DAYS_MAX = 14;
 
   // Die Wettermodelle, die verglichen werden.
@@ -736,25 +735,11 @@ app: {
   }
 
   let lastLoad = 0, busy = 0, retry, loading = false, failed = false;
-  // Leiste unten: wann zuletzt aktualisiert
-  const hm = t => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  function updBar() {
-    const el = $("upd");
-    if (loading && !lastLoad) { el.textContent = "Wird geladen …"; return; }
-    if (!lastLoad) { el.textContent = "Noch nicht geladen · antippen zum Laden"; el.classList.add("err"); return; }
-    const min = Math.floor((Date.now() - lastLoad) / 60000);
-    const ago = min < 1 ? "gerade eben" : min < 60 ? `vor ${min} Min.` : `vor ${Math.floor(min / 60)} Std.`;
-    el.classList.toggle("err", failed);
-    el.innerHTML = `<i class="dot${loading ? " spin" : ""}"></i><span>Aktualisiert um <b>${hm(lastLoad)} Uhr</b> · ${ago}` +
-      (loading ? " · lädt neu …" : failed ? " · gerade keine Verbindung" : ` · nächstes Update ${hm(lastLoad + REFRESH_MIN * 60000)}`) + "</span>";
-  }
-  $("upd").addEventListener("click", () => { if (!loading) refresh(); });
-  setInterval(updBar, 20000);
   async function refresh() {
     const c = cities[cur], ticket = ++busy;
     clearTimeout(retry);
     renderCities();
-    loading = true; updBar();
+    loading = true;
     status(`Frage ${MODELS.length} Wettermodelle für ${c.name} ab …`);
     const ensP = getEnsemble(c).catch(() => null); // läuft parallel
     updateNowcast(c);                               // Regenradar für diesen Ort, auch parallel
@@ -768,7 +753,7 @@ app: {
       data = combine(raw, c);
       mergeUV(data, await uvP);
       renderAll();
-      lastLoad = Date.now(); loading = false; failed = false; updBar();
+      lastLoad = Date.now(); loading = false; failed = false;
       const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
       status(`Stand: ${time} Uhr · ${MODELS.length} Modelle verglichen · Ensembles laden …`);
       const ens = await ensP;
@@ -777,7 +762,7 @@ app: {
       status(`Stand: ${time} Uhr · ${MODELS.length} Modelle` + (data.ens ? ` und ${data.ens.runs} Ensemble-Läufe verglichen` : " verglichen (Ensembles gerade nicht erreichbar)"));
     } catch (e) {
       if (ticket !== busy) return;
-      loading = false; failed = true; updBar();
+      loading = false; failed = true;
       status(e.message === "limit"
         ? "Der Wetterdienst hat für heute zu viele Anfragen von deiner Internetadresse bekommen. Bitte später noch mal versuchen."
         : "Das Wetter konnte gerade nicht geladen werden. Prüf deine Internetverbindung – in einer Minute versuche ich es noch einmal.", true);
@@ -1675,10 +1660,9 @@ app: {
     );
   });
 
-  // Automatisch aktualisieren
-  setInterval(refresh, REFRESH_MIN * 60 * 1000);
+  // Neu laden, sobald man die App wieder öffnet (wenn die Daten älter als 5 Minuten sind)
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && Date.now() - lastLoad > 10 * 60 * 1000) refresh();
+    if (!document.hidden && Date.now() - lastLoad > 5 * 60 * 1000) refresh();
   });
 
   // Untere Leiste: beim Runterscrollen klein (nur Symbole), beim Hochscrollen wieder groß – wie bei iOS

@@ -14,7 +14,7 @@ Eine Wetter-App für den Browser, die **sechs Wettermodelle vergleicht** und dar
 - **Ansichten:** 48-Stunden-Kurven für Temperatur und Regen mit allen Modellen, 7- oder 14-Tage-Liste, Modellvergleich pro Tag und eine Einzelansicht pro Modell mit Wettertexten.
 
 - **Daten:** [Open-Meteo](https://open-meteo.com/) – kostenlos, ohne Anmeldung und ohne Schlüssel (Lizenz CC BY 4.0).
-- **Aktualisierung:** Die Seite holt die Daten beim Öffnen und danach alle 15 Minuten neu.
+- **Aktualisierung:** Die Seite holt die Daten beim Öffnen und wenn man sie nach mehr als 5 Minuten wieder öffnet.
 - **Städte:** Über die Suche hinzufügen, mit × entfernen. Die Liste merkt sich der Browser.
 
 ## Dateien
@@ -41,7 +41,7 @@ Der Stil „Ruhig“ (Standard) ist in Figma entworfen: Datei „Wetter-App – 
 
 ## Bedienung
 
-- Untere Leiste im „Liquid Glass“-Stil (wie iOS 26): eine schwebende, durchscheinende Glas-Pille mit vier Reitern – **Jetzt** (Startseite), **Vorschau** (Stunden-Verlauf, Tage und Radar), **Check** und **Einstellungen**. Beim Runterscrollen schrumpft sie auf die Symbole, beim Hochscrollen kommt sie zurück. Auf dem Handy wechselt Wischen nach links/rechts den Reiter.
+- Untere Leiste im „Liquid Glass“-Stil (wie iOS 26): eine schwebende, durchscheinende Glas-Pille mit vier Reitern – **Startseite**, **Vorschau** (Stunden-Verlauf, Tage und Radar), **Check** und **Einstellungen**. Beim Runterscrollen schrumpft sie auf die Symbole, beim Hochscrollen kommt sie zurück. Auf dem Handy wechselt Wischen nach links/rechts den Reiter.
 - Einstellungen: **Ort** (Stadt suchen, Mein Standort, Orte entfernen), **Startseite**, **Design** und **Info** (so entsteht die Vorhersage, die Modelle).
 - „Mein Standort“ zeigt den Namen des Ortsteils (OpenStreetMap/Nominatim), z. B. „HafenCity, Hamburg“.
 - Temperaturbalken sind nach Temperatur eingefärbt (blau kalt, fast weiß um 0°, gelb mild, orange um 20°, rot ab 30°).
