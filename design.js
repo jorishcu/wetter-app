@@ -1,5 +1,5 @@
 // Design-Einstellungen sofort beim Laden anwenden (vor dem Zeichnen der Seite, damit nichts flackert)
-window.DESIGN_DEFAULT = { accent: "#2f7fd0", theme: "auto", r: 1, cards: "solid", bg: "plain", fs: 1, font: "modern", motion: "on" };
+window.DESIGN_DEFAULT = { accent: "#2f7fd0", theme: "auto", r: 1, cards: "solid", bg: "plain", fs: 1, font: "modern", motion: "on", look: "ruhig" };
 window.FONTS = {
   modern: "Outfit, system-ui, sans-serif",
   klassisch: "Georgia, 'Iowan Old Style', 'Times New Roman', serif"
@@ -17,6 +17,7 @@ window.applyDesign = function (d) {
   h.style.setProperty("--fs", d.fs);
   h.style.setProperty("--font", window.FONTS[d.font] || window.FONTS.modern);
   h.dataset.theme = d.theme; h.dataset.cards = d.cards; h.dataset.bg = d.bg; h.dataset.motion = d.motion;
+  h.dataset.look = d.look === "bunt" ? "bunt" : "ruhig";
   var m = document.querySelector('meta[name="theme-color"]');
   if (m) m.setAttribute("content", d.accent);
   return d;

@@ -14,11 +14,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<script src="design.js?v=2"></script>
-<link rel="stylesheet" href="style.css?v=15">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Outfit:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="design.js?v=3"></script>
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
+<canvas id="skyfx" class="skyfx" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
     <div class="toprow"><h1>Mein Wetter</h1>
@@ -278,7 +279,8 @@
   </div>
   <div id="dlgBody"></div>
 </dialog>
-<script src="app.js?v=15"></script>
+<script src="sky.js?v=1"></script>
+<script src="app.js?v=16"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

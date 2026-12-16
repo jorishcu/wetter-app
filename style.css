@@ -442,3 +442,77 @@ header .toprow { display: flex; align-items: center; justify-content: space-betw
 .bgt-sunset { background: linear-gradient(170deg, light-dark(#ffd6a8, #3a1f45), light-dark(#ffe9e0, #1d1834)); }
 .bgt-night { background: linear-gradient(170deg, light-dark(#c9d6f2, #0a1030), light-dark(#e9eef9, #121a3d)); }
 @media (max-width: 360px) { .dz { grid-template-columns: 1fr; } }
+
+/* ---------- Stil „Ruhig“ (Entwurf in Figma: „Wetter-App – Minimal-Design“) ----------
+   Viel Luft, feine Linien statt Kästen, dünne große Zahlen und ein ruhiger Himmel (sky.js)
+   hinter dem oberen Teil der Startseite. „Verspielt“ in den Einstellungen bringt das alte Bild zurück. */
+.skyfx { display: none; }
+:root[data-look=ruhig] {
+  --bg: light-dark(#f5f3ef, #0f1524);
+  --ink: light-dark(#14202e, #eef1f8);
+  --soft: light-dark(#6b7480, #98a2b3);
+  --card: light-dark(rgba(255,255,255,.6), rgba(255,255,255,.045));
+  --line: light-dark(rgba(20,32,46,.09), rgba(238,241,248,.1));
+  --sky-ink: var(--ink);
+}
+:root[data-look=ruhig][data-view=jetzt][data-sky] .skyfx {
+  display: block; position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: 640px; pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent);
+}
+
+/* Kopf: auf dem Himmel in der Himmelsfarbe, Eingaben halb durchsichtig */
+:root[data-look=ruhig] h1 { font-weight: 500; font-size: calc(17px * var(--fs)); letter-spacing: .01em; }
+:root[data-look=ruhig][data-view=jetzt][data-sky] :is(header, .cities, .hero) { color: var(--sky-ink); }
+:root[data-look=ruhig] header :is(input, button) { background: var(--card); border-color: var(--line); }
+:root[data-look=ruhig][data-view=jetzt][data-sky] header :is(input, button) { background: color-mix(in srgb, var(--bg) 58%, transparent); border-color: transparent;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:root[data-look=ruhig] header .results button { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-look=ruhig] header .results { background: var(--bg); border-color: var(--line); }
+:root[data-look=ruhig] .cities { gap: 2px; padding-bottom: 6px; }
+:root[data-look=ruhig] .chip button { background: none; border: 0; color: inherit; padding: 0 10px; opacity: .55; font-weight: 400; }
+:root[data-look=ruhig] .chip.on button { background: none; color: inherit; opacity: 1; font-weight: 600; }
+:root[data-look=ruhig] .chip.on .n { padding-right: 2px; }
+:root[data-look=ruhig] .chip.on .x { border: 0; opacity: .45; padding: 0 8px; font-weight: 300; }
+
+/* Menü: oben schlichte Wörter, auf dem Handy eine schwebende Leiste */
+:root[data-look=ruhig] .nav { background: none; border: 0; padding: 0; gap: 2px; }
+:root[data-look=ruhig] .nav a { color: inherit; font-weight: 500; opacity: .55; }
+:root[data-look=ruhig] .nav a:hover { background: none; opacity: .85; }
+:root[data-look=ruhig] .nav a[aria-current=page] { background: none; color: inherit; opacity: 1; box-shadow: inset 0 -1.5px 0 currentColor; border-radius: 0; }
+:root[data-look=ruhig] .nav svg { stroke-width: 1.5; }
+@media (min-width: 701px) { :root[data-look=ruhig][data-view=jetzt][data-sky] .nav { color: var(--sky-ink); } }
+@media (max-width: 700px) {
+  :root[data-look=ruhig] .nav { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 4px 8px;
+    border-radius: 28px; border: 1px solid var(--line); color: var(--ink);
+    background: color-mix(in srgb, var(--bg) 74%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+    box-shadow: 0 12px 34px rgba(10, 20, 35, .12); }
+  :root[data-look=ruhig] .nav a { min-height: 50px; font-size: calc(11px * var(--fs)); }
+  :root[data-look=ruhig] .nav a[aria-current=page] { box-shadow: none; }
+}
+
+/* Großes Wetterbild: nur Text auf dem Himmel */
+:root[data-look=ruhig] .hero { background: none; border-radius: 0; overflow: visible; min-height: min(44vh, 400px); }
+:root[data-look=ruhig] #sky { display: none; }
+:root[data-look=ruhig] .now { padding: 24px 0 4px; text-shadow: none; }
+:root[data-look=ruhig] .city { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(38px, 7vw, 58px); letter-spacing: -.005em; }
+:root[data-look=ruhig][data-view] .city .pin { width: .55em; height: .55em; }
+:root[data-look=ruhig] .temp { font-weight: 200; font-size: clamp(112px, 24vw, 196px); letter-spacing: -.055em; line-height: .92; margin-left: -.05em; }
+:root[data-look=ruhig] .cond { font-size: calc(19px * var(--fs)); opacity: .9; }
+:root[data-look=ruhig] .meta { font-size: calc(14px * var(--fs)); opacity: .68; gap: 2px 14px; }
+
+/* Überschriften als leise Etiketten */
+:root[data-look=ruhig] main h2 { font-size: calc(12px * var(--fs)); font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: var(--soft); margin: 36px 0 12px; }
+:root[data-look=ruhig] main .report h2 { margin-top: 14px; }
+
+/* Kästen ohne Rahmen, Stunden ganz ohne Kasten */
+:root[data-look=ruhig] :is(.report, .days, .models, .chartbox, .vcard, .nowcast, .rc, .uvcard, .acccard, .radarbox, .rbars, .md, .mlist > div, .steps li, .hmapbox, .seg) { border-color: transparent; box-shadow: none; }
+:root[data-look=ruhig] .h { background: none; border: 0; width: 64px; padding: 6px 2px; }
+:root[data-look=ruhig] .h b { font-weight: 300; font-size: calc(19px * var(--fs)); }
+:root[data-look=ruhig] .track { height: 4px; }
+:root[data-look=ruhig] .d .hi { font-weight: 500; }
+:root[data-look=ruhig] .rc .rt b { font-weight: 300; }
+:root[data-look=ruhig] .rc .rd { font-weight: 500; }
+:root[data-look=ruhig] .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); font-weight: 500; }
+:root[data-look=ruhig] .upd { background: color-mix(in srgb, var(--bg) 74%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-color: var(--line); }
+:root[data-look=ruhig][data-view=jetzt][data-sky] .status:not(.err) { color: var(--sky-ink); opacity: .6; }
+:root[data-look=ruhig] .report .rc { background: none; }
