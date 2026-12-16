@@ -314,6 +314,27 @@ app: {
     data.ens = { runs: Math.max(0, ...data.days.map(d => d.ens?.runs || 0)) };
   }
 
+  // ---------- Farbe nach Temperatur ----------
+  // -20° dunkelblau · 0° fast weiß · 10° gelb · 20° orange · 30° rot · 40° dunkelrot
+  const TSTOPS = [[-20, [58, 42, 140]], [-10, [47, 95, 208]], [-5, [90, 156, 240]], [0, [214, 234, 255]], [5, [247, 240, 184]],
+    [10, [255, 224, 102]], [15, [255, 194, 58]], [20, [255, 154, 46]], [25, [248, 107, 42]], [30, [224, 48, 42]], [35, [163, 18, 42]], [40, [107, 15, 58]]];
+  function tcol(t) {
+    if (t <= TSTOPS[0][0]) return `rgb(${TSTOPS[0][1]})`;
+    for (let i = 1; i < TSTOPS.length; i++) {
+      const [t1, c1] = TSTOPS[i], [t0, c0] = TSTOPS[i - 1];
+      if (t <= t1) { const f = (t - t0) / (t1 - t0); return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * f))})`; }
+    }
+    return `rgb(${TSTOPS[TSTOPS.length - 1][1]})`;
+  }
+  // Farbverlauf für einen Balken von lo bis hi
+  function tgrad(lo, hi) {
+    if (hi - lo < 0.5) return tcol((lo + hi) / 2);
+    const n = Math.min(12, Math.max(2, Math.ceil((hi - lo) / 2.5)));
+    return `linear-gradient(90deg, ${[...Array(n + 1)].map((_, i) => `${tcol(lo + (hi - lo) * i / n)} ${(i / n * 100).toFixed(0)}%`).join(", ")})`;
+  }
+  // Temperaturzahl lesbar einfärben (sehr helle Farben auf hellem Grund abdunkeln)
+  const tink = t => t > -3 && t < 13 ? `color-mix(in srgb, ${tcol(t)} 55%, #6b5a1e)` : tcol(t);
+
   // ---------- Texte ----------
   const rainWord = mm => mm < 0.1 ? "trocken" : mm < 1 ? "kaum Regen" : mm < 5 ? `etwas Regen (etwa ${num(mm)} mm)` : mm < 15 ? `viel Regen (etwa ${r(mm)} mm)` : `sehr viel Regen (etwa ${r(mm)} mm)`;
   function dayText(x) {
@@ -360,7 +381,7 @@ app: {
     const { now, hours, start, days } = data, h = hours[start] || hours.find(Boolean), d0 = days[0];
     const night = now.is_day === 0 || (now.is_day == null && h.night);
     $("sky").innerHTML = scene(h.k, night);
-    $("city").textContent = city.name;
+    $("city").innerHTML = (city.gps ? `<svg class="pin" viewBox="0 0 24 24" aria-label="Dein Standort"><path d="M12 22s7-7.3 7-12.5A7 7 0 0 0 5 9.5C5 14.7 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.5"/></svg>` : "") + esc(city.name);
     $("temp").textContent = r(h.temp) + "°";
     $("cond").textContent = label(h.code, !night) + (now.apparent_temperature != null ? " · gefühlt " + r(now.apparent_temperature) + "°" : "");
     const a = agree(h.max - h.min);
@@ -371,9 +392,19 @@ app: {
       now.wind_speed_10m != null ? `Wind ${r(now.wind_speed_10m)} km/h` : "",
       now.relative_humidity_2m != null ? `Luftfeuchte ${r(now.relative_humidity_2m)} %` : ""
     ].filter(Boolean).map(s => `<span>${s}</span>`).join("");
-    $("report").innerHTML = days.slice(0, 3).map((d, i) =>
-      `<p><b>${dayName(d, i)}:</b> ${esc(dayText({ code: d.code, lo: d.lo, hi: d.hi, rain: d.rain, sun: d.sun, wind: d.wind }))}` +
-      (d.ens ? ` <span class="pr">Regenwahrscheinlichkeit ${d.ens.prob}&nbsp;%.</span>` : "") + `</p>`).join("");
+    const DROP = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8.1 6 11a6 6 0 0 1-12 0c0-2.9 2.5-6.4 6-11z"/></svg>`;
+    const SUN = `<svg class="ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>`;
+    const WIND = `<svg class="ic wind" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></svg>`;
+    $("report").innerHTML = days.slice(0, 3).map((d, i) => {
+      const prob = d.ens ? d.ens.prob : null, mm = d.rain || 0, sunH = d.sun != null ? d.sun / 3600 : null;
+      return `<button type="button" class="rc" data-goday="${i}" aria-label="${dayName(d, i)}: ${esc(dayText({ code: d.code, lo: d.lo, hi: d.hi, rain: d.rain, sun: d.sun, wind: d.wind }))}">` +
+        `<span class="rd">${i < 2 ? dayName(d, i) : WDL[d.date.getDay()]}</span>${icon(d.k, false)}<span class="rl">${esc(label(d.code, true))}</span>` +
+        `<span class="rt"><b style="color:${tink(d.hi)}">${r(d.hi)}°</b><span style="color:${tink(d.lo)}">${r(d.lo)}°</span></span>` +
+        `<span class="rbar" style="background:${tgrad(d.lo, d.hi)}"></span>` +
+        `<span class="rr${(prob ?? (mm >= 0.1 ? 50 : 0)) >= 50 ? " wet" : ""}">${DROP}<b>${prob != null ? prob + " %" : d.wet + "/" + d.n}</b></span>` +
+        `<small>${mm >= 0.1 ? "etwa " + num(mm) + " mm" : "trocken"}</small>` +
+        `<span class="rx">${sunH != null ? `<span>${SUN}${num(sunH, 0)} Std.</span>` : ""}${d.wind != null ? `<span>${WIND}${r(d.wind)} km/h</span>` : ""}</span></button>`;
+    }).join("");
   }
 
   function renderHours() {
@@ -401,7 +432,7 @@ app: {
         `<span class="dn">${dayShort(d, i)}<span class="ag">Einigkeit ${d.agree.t}</span>${rain}</span>` +
         `${icon(d.k, false)}<span class="lo">${r(d.lo)}°</span>` +
         `<span class="track"><i class="band" style="left:${P(lowAll[i])}%;right:${100 - P(highAll[i])}%"></i>` +
-        `<i class="core" style="left:${P(d.lo)}%;right:${100 - P(d.hi)}%"></i></span>` +
+        `<i class="core" style="left:${P(d.lo)}%;right:${100 - P(d.hi)}%;background:${tgrad(d.lo, d.hi)}"></i></span>` +
         `<span class="hi">${r(d.hi)}°</span></button>`;
     }).join("");
   }
@@ -414,7 +445,7 @@ app: {
     if (d.ens) { lows.push(d.ens.lo10); highs.push(d.ens.hi90); }
     const mn = Math.min(...lows) - 1, mx = Math.max(...highs) + 1, sp = mx - mn;
     const P = v => ((v - mn) / sp * 100).toFixed(1);
-    const bar = x => `<span class="lo">${r(x.lo)}°</span><span class="track"><i class="core" style="left:${P(x.lo)}%;right:${100 - P(x.hi)}%"></i></span><span class="hi">${r(x.hi)}°</span>`;
+    const bar = x => `<span class="lo">${r(x.lo)}°</span><span class="track"><i class="core" style="left:${P(x.lo)}%;right:${100 - P(x.hi)}%;background:${tgrad(x.lo, x.hi)}"></i></span><span class="hi">${r(x.hi)}°</span>`;
     const mm = v => (v || 0) >= 0.05 ? num(v) + " mm" : "trocken";
     let html = `<div class="m cons"><span class="mn"><b>Gemeinsame Vorhersage</b><small>gewichtet aus ${d.n} Modell${d.n === 1 ? "" : "en"}</small></span>` +
       `${icon(d.k, false)}${bar(d)}<span class="mm">${mm(d.rain)}</span></div>`;
@@ -427,7 +458,7 @@ app: {
         : `<div class="m${i === focusModel ? " hot" : ""}" data-m="${i}" tabindex="0" aria-label="${esc(m.name)} in der Kurve hervorheben">${name}${icon(kind(x.code), false)}${bar(x)}<span class="mm">${mm(x.rain)}</span></div>`;
     }).join("");
     if (d.ens) html += `<div class="m ensrow"><span class="mn"><b>Ensembles</b><small>${d.ens.runs} Läufe von ICON, ECMWF und GFS</small></span>` +
-      `<span></span><span class="lo">${r(d.ens.lo50)}°</span><span class="track"><i class="band" style="left:${P(d.ens.lo10)}%;right:${100 - P(d.ens.hi90)}%"></i><i class="core" style="left:${P(d.ens.lo50)}%;right:${100 - P(d.ens.hi50)}%"></i></span>` +
+      `<span></span><span class="lo">${r(d.ens.lo50)}°</span><span class="track"><i class="band" style="left:${P(d.ens.lo10)}%;right:${100 - P(d.ens.hi90)}%"></i><i class="core" style="left:${P(d.ens.lo50)}%;right:${100 - P(d.ens.hi50)}%;background:${tgrad(d.ens.lo50, d.ens.hi50)}"></i></span>` +
       `<span class="hi">${r(d.ens.hi50)}°</span><span class="mm">${d.ens.prob} %</span></div>`;
     $("models").innerHTML = html;
     $("verdict").innerHTML = verdict(d);
@@ -613,9 +644,35 @@ app: {
     refresh();
   }
 
+  // Ortsname zu Koordinaten (OpenStreetMap), z. B. "HafenCity, Hamburg"
+  async function placeName(c) {
+    try {
+      const res = await fetch("https://nominatim.openstreetmap.org/reverse?" + new URLSearchParams({ format: "jsonv2", lat: c.lat, lon: c.lon, zoom: 14, "accept-language": "de" }));
+      if (!res.ok) return null;
+      const a = (await res.json()).address || {};
+      const town = a.city || a.town || a.village || a.municipality;
+      const part = a.suburb || a.quarter || a.city_district || a.neighbourhood || a.borough;
+      return part && town && part !== town ? `${part}, ${town}` : part || town || null;
+    } catch { return null; }
+  }
+  // Früher gespeicherte "Mein Standort"-Einträge nachträglich benennen
+  cities.forEach(async (c, i) => {
+    if (c.name !== "Mein Standort") return;
+    const n = await placeName(c);
+    if (!n) return;
+    c.name = n; c.gps = true; save("wetter-staedte", cities);
+    renderCities();
+    if (i === cur && city && city.lat === c.lat && city.lon === c.lon) { city.name = n; $("city").textContent = n; }
+  });
+
   function addCity(c) {
-    let i = cities.findIndex(x => Math.abs(x.lat - c.lat) < .01 && Math.abs(x.lon - c.lon) < .01);
-    if (i < 0) { cities.push(c); i = cities.length - 1; save("wetter-staedte", cities); }
+    const isGps = x => x.gps || x.name === "Mein Standort";
+    // Eigener Standort: nur mit dem bisherigen Standort-Eintrag zusammenlegen, nie mit einer gespeicherten Stadt
+    let i = c.gps ? cities.findIndex(isGps)
+      : cities.findIndex(x => !isGps(x) && Math.abs(x.lat - c.lat) < .01 && Math.abs(x.lon - c.lon) < .01);
+    if (i < 0) cities.push(c), i = cities.length - 1;
+    else if (c.gps) cities[i] = c;
+    save("wetter-staedte", cities);
     select(i);
   }
 
@@ -699,19 +756,9 @@ app: {
     if (!inRadar(c) || !rseries || rseries.nodata) {
       $("rnowText").innerHTML = inRadar(c) && rseries ? "Für diesen Ort gibt es gerade keine Radardaten." :
         `Das Regenradar des DWD gibt es nur für Deutschland und die Grenzgebiete – <b>${esc(c.name)}</b> liegt außerhalb. Die Karte zeigt trotzdem das Radar über Deutschland.`;
-      $("rbars").innerHTML = "";
-      $("rbars").hidden = true;
       return;
     }
-    $("rbars").hidden = false;
     $("rnowText").innerHTML = nowcastText(rseries).text;
-    const pts = rseries.pts, max = Math.max(2, ...pts.map(x => x.mmh || 0));
-    $("rbars").innerHTML = pts.map(x => {
-      const near = Math.abs(x.t - rseries.ref) <= 2 * STEP;
-      const lab = x.t === rseries.ref ? "<b>jetzt</b>" : !near && new Date(x.t).getMinutes() % 30 === 0 ? `<b>${hhmm(x.t)}</b>` : "";
-      const h = x.mmh ? Math.max(4, Math.sqrt(x.mmh / max) * 100) : 0;
-      return `<i class="${x.t > rseries.ref ? "fc" : ""}${x.t === rseries.ref ? " nw" : ""}" style="height:${h}%;background:${x.mmh ? rcol(x.mmh) : "var(--line)"}" title="${hhmm(x.t)}: ${x.mmh == null ? "keine Daten" : num(x.mmh) + " mm/h"}${x.t > rseries.ref ? " (Vorhersage)" : ""}">${lab}</i>`;
-    }).join("");
   }
 
   // Karte mit Leaflet (wird erst geladen, wenn man den Radar-Bereich öffnet)
@@ -1120,12 +1167,12 @@ app: {
   });
 
   // ---------- Menüpunkte ----------
-  const VIEWS = ["jetzt", "verlauf", "tage", "radar", "check", "info"];
+  const VIEWS = ["jetzt", "tage", "radar", "verlauf", "check", "info"];
   let view = "";
   function route() {
     const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "jetzt";
     if (v === view) return;
-    const first = !view;
+    const first = !view, dir = first ? 0 : Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view));
     view = v;
     document.querySelectorAll(".view").forEach(s => { s.hidden = s.dataset.view !== v; });
     document.querySelectorAll("#nav a").forEach(a => a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
@@ -1134,8 +1181,31 @@ app: {
     if (v === "verlauf") drawChart();
     if (v === "check") loadCheck(cities[cur]);
     if (!first) window.scrollTo(0, 0);
+    const el = $("view-" + v);
+    if (dir && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.classList.remove("in-l", "in-r"); void el.offsetWidth; el.classList.add(dir > 0 ? "in-r" : "in-l");
+    }
   }
   window.addEventListener("hashchange", route);
+
+  // Wischen nach links/rechts wechselt den Menüpunkt
+  // (nicht auf Karte, Diagrammen und Leisten, die man selbst seitlich schiebt)
+  const NOSWIPE = "#map, svg, .hours, .cities, .tlscroll, .seg, input, dialog, .nav, .results, .radarbar";
+  let sw = null;
+  document.addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    sw = e.touches.length === 1 && !e.target.closest(NOSWIPE) && t.clientX > 24 && t.clientX < innerWidth - 24
+      ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!sw) return;
+    const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    const ok = Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - sw.at < 700;
+    sw = null;
+    if (!ok) return;
+    const i = VIEWS.indexOf(view) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < VIEWS.length) location.hash = VIEWS[i];
+  }, { passive: true });
   setInterval(() => { if (view === "radar" && radar.map && Date.now() - radar.loadedAt > 5 * 60000) updateNowcast(cities[cur]); }, 60000);
 
   // ---------- Bedienung ----------
@@ -1149,6 +1219,12 @@ app: {
     } else select(+b.dataset.i);
   });
 
+  $("report").addEventListener("click", e => {
+    const b = e.target.closest("[data-goday]");
+    if (!b || !data) return;
+    sel = +b.dataset.goday; renderDays(); renderModels();
+    location.hash = "tage";
+  });
   $("days").addEventListener("click", e => {
     const b = e.target.closest("button[data-day]");
     if (!b || !data) return;
@@ -1220,7 +1296,12 @@ app: {
     if (!navigator.geolocation) return status("Dein Browser kann den Standort nicht bestimmen.", true);
     status("Bestimme deinen Standort …");
     navigator.geolocation.getCurrentPosition(
-      p => addCity({ name: "Mein Standort", lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }),
+      async p => {
+        const c = { name: "Mein Standort", gps: true, lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) };
+        status("Suche den Namen deines Ortes …");
+        c.name = await placeName(c) || c.name;
+        addCity(c);
+      },
       () => status("Standort nicht verfügbar – hast du die Erlaubnis abgelehnt?", true),
       { timeout: 10000 }
     );

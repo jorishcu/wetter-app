@@ -103,8 +103,8 @@ button.d:last-child { border-bottom: 0; }
 button.d[aria-pressed=true] { background: light-dark(#e3f0fc, #1a3a60); border-radius: 12px; }
 .dn { line-height: 1.3; }
 .ag { display: block; font-size: 13px; color: var(--soft); }
-.track .band { background: var(--blue); opacity: .22; }
-.track .core { background: linear-gradient(90deg, #6fb6ff, var(--sun)); }
+.track .band { background: var(--soft); opacity: .28; }
+.track .core { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 
 .modelbox { margin-top: 8px; }
 .verdict { font-size: 17px; max-width: 70ch; margin: 0 0 12px; }
@@ -311,3 +311,33 @@ dialog::backdrop { background: rgba(8, 20, 40, .55); }
 .upd.err .dot { background: #d0342c; }
 @keyframes updpulse { 50% { opacity: .25; } }
 @media (max-width: 700px) { .upd { bottom: calc(var(--navh, 76px) + 6px); font-size: 12px; } }
+
+/* Kurz gesagt: drei Karten */
+.rcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.rc { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 10px; border-radius: 16px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); text-align: center; cursor: pointer; min-width: 0; font: inherit; }
+.rc:hover { border-color: var(--blue); }
+.rc .rd { font-weight: 700; font-size: 15px; }
+.rc > svg:not(.ic) { width: 52px; height: 52px; margin: 2px 0; }
+.rc .rl { font-size: 12px; color: var(--soft); line-height: 1.2; min-height: 2.4em; display: flex; align-items: center; overflow-wrap: anywhere; }
+.rc .rt { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+.rc .rt b { font-size: 26px; font-weight: 700; }
+.rc .rt span { font-size: 16px; font-weight: 600; }
+.rc .rbar { width: 70%; height: 6px; border-radius: 3px; margin: 4px 0 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.rc .rr { display: flex; align-items: center; gap: 4px; font-size: 18px; color: var(--soft); }
+.rc .rr.wet { color: var(--blue); }
+.rc .rr b { font-weight: 700; }
+.rc .ic { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.rc small { font-size: 12px; color: var(--soft); }
+.rc .rx { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; margin-top: 6px; font-size: 12px; color: var(--soft); }
+.rc .rx span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.rc .rx .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.rc .rx .ic.sun { stroke: #e8a500; }
+@media (max-width: 420px) { .rc .rt b { font-size: 22px; } .rc .rt span { font-size: 14px; } .rc > svg:not(.ic) { width: 44px; height: 44px; } .rc .rr { font-size: 16px; } }
+.hero .city .pin { position: static; display: inline-block; inset: auto; width: .9em; height: .9em; vertical-align: -.1em; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+
+/* Wischen: neuer Menüpunkt gleitet herein */
+.view.in-r { animation: slidein-r .25s ease-out; }
+.view.in-l { animation: slidein-l .25s ease-out; }
+@keyframes slidein-r { from { transform: translateX(40px); opacity: 0; } }
+@keyframes slidein-l { from { transform: translateX(-40px); opacity: 0; } }

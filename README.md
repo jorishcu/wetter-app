@@ -33,3 +33,9 @@ Die Seite wird über **GitHub Pages** veröffentlicht: *Settings → Pages → B
 ## Als App installieren
 
 Die Seite lässt sich wie eine App auf den Startbildschirm legen (iPhone: Safari → Teilen → „Zum Home-Bildschirm“; Android: Chrome → Menü → „App installieren“). Das Symbol liegt in `icons/`, Name und Farben stehen in `manifest.webmanifest`. `sw.js` lädt immer zuerst aus dem Internet und zeigt nur ohne Verbindung die zuletzt gespeicherte Seite.
+
+## Bedienung
+
+- Menüpunkte: Jetzt, Tage, Radar, Verlauf, Check, Info – auf dem Handy auch durch Wischen nach links/rechts.
+- „Mein Standort“ zeigt den Namen des Ortsteils (OpenStreetMap/Nominatim), z. B. „HafenCity, Hamburg“.
+- Temperaturbalken sind nach Temperatur eingefärbt (blau kalt, fast weiß um 0°, gelb mild, orange um 20°, rot ab 30°).
