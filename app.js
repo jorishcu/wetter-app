@@ -1144,9 +1144,11 @@ app: {
       clearCheck(); return;
     }
     const range = days.length === 1 ? dm(days[0]) : `${dm(days[0])} bis ${dm(days[days.length - 1])}`;
-    $("vintro").innerHTML = `Was die Modelle <b>jeweils am Vortag</b> vorhergesagt haben – verglichen mit dem, was die Station <b>${esc(st.name)}</b>` +
+    // Langer Text nur mit Erklärtexten, sonst eine kurze Zeile mit Station und Zeitraum
+    $("vintro").innerHTML = `<span class="long">Was die Modelle <b>jeweils am Vortag</b> vorhergesagt haben – verglichen mit dem, was die Station <b>${esc(st.name)}</b>` +
       (st.dist != null ? ` (${num(st.dist / 1000, 0)} km von ${esc(c.name)})` : "") + ` an genau diesen Tagen wirklich gemessen hat (${range}). Die Vorhersagen gelten genau für den Ort der Station.` +
-      (vperiod <= 3 ? ` <span class="pr">Bei so wenigen Tagen spielt auch Glück eine Rolle.</span>` : "");
+      (vperiod <= 3 ? ` <span class="pr">Bei so wenigen Tagen spielt auch Glück eine Rolle.</span>` : "") + `</span>` +
+      `<span class="short">Station ${esc(st.name)}${st.dist != null ? ` · ${num(st.dist / 1000, 0)} km` : ""} · ${range}</span>`;
 
     // Temperatur-Rangliste
     const t = valid.slice().sort((a, b) => a.mae - b.mae), tmax = Math.max(...t.map(x => x.mae));
