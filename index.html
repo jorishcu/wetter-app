@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Outfit:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="design.js?v=4"></script>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <canvas id="skyfx" class="skyfx" aria-hidden="true"></canvas>
@@ -110,8 +110,8 @@
     <div class="chartbox">
       <svg id="chart" role="img" aria-label="Verlauf aller Wettermodelle der nächsten 48 Stunden"></svg>
       <p class="keys">
-        <span id="keyTemp"><span class="key"><i class="kc"></i>gemeinsame Vorhersage</span> <span class="key"><i class="kb"></i>Spanne der Modelle</span> <span class="key"><i class="km"></i>einzelne Modelle</span></span>
-        <span id="keyRain" hidden>Regenmenge in mm pro Stunde: <span class="key"><i class="kr"></i>gemeinsame Menge</span> <span class="key"><i class="kb"></i>meiste Menge eines Modells</span> <span class="key"><i class="km"></i>einzelne Modelle</span></span>
+        <span id="keyTemp"><span class="key"><i class="kc"></i>gemeinsam</span> <span class="key"><i class="kb"></i>Spanne</span> <span class="key"><i class="km"></i>Modelle</span></span>
+        <span id="keyRain" hidden><span class="key"><i class="kr"></i>gemeinsam</span> <span class="key"><i class="kb"></i>höchstes Modell</span> <span class="key"><i class="km"></i>Modelle</span> <span class="key">mm/h</span></span>
       </p>
       <p class="readout" id="readout">Fahr mit dem Finger oder der Maus über die Kurve.</p>
     </div>
@@ -162,7 +162,7 @@
         <span id="rlabel" class="rlabel"></span>
       </div>
       <div class="legend" aria-label="Regenstärke in mm pro Stunde">
-        <span>mm/h:</span><span><i style="background:#33ffff"></i>0,1</span><span><i style="background:#019934"></i>0,4</span><span><i style="background:#99cc00"></i>2</span><span><i style="background:#ffff00"></i>5</span><span><i style="background:#ff9900"></i>10</span><span><i style="background:#ff0000"></i>30</span><span><i style="background:#cc0099"></i>75</span><span><i style="background:#0000ff"></i>150</span>
+        <span>mm/h</span><span><i style="background:#33ffff"></i>0,1</span><span><i style="background:#019934"></i>0,4</span><span><i style="background:#99cc00"></i>2</span><span><i style="background:#ffff00"></i>5</span><span><i style="background:#ff9900"></i>10</span><span><i style="background:#ff0000"></i>30</span><span><i style="background:#cc0099"></i>75</span><span><i style="background:#0000ff"></i>150</span>
       </div>
     </div>
     <section class="rnow">
@@ -205,21 +205,21 @@
         <div class="tlnames" id="vtlNames"></div>
         <div class="tlscroll" id="vtlScroll"><svg id="vtl" role="img" aria-label="Regenstunden: gemessen und vorhergesagt"></svg></div>
       </div>
-      <p class="keys"><span class="key"><i class="ktb"></i>gemessener Regen</span> <span class="key"><i class="kt1"></i><i class="kt2"></i><i class="kt3"></i>vorhergesagter Regen: wenig, ab 1 mm, ab 4 mm pro Stunde</span></p>
+      <p class="keys"><span class="key"><i class="ktb"></i>gemessen</span> <span class="key"><i class="kt1"></i><i class="kt2"></i><i class="kt3"></i>vorhergesagt (wenig · 1 · 4 mm)</span></p>
       <p class="readout" id="vtlOut">Fahr über die Streifen oder tipp drauf, um die Werte zu sehen.</p>
     </div>
 
     <section class="vcard vhourcard">
       <h3>Regen zur richtigen Stunde</h3>
       <p class="hint">Gezählt werden nur Stunden, in denen es geregnet hat oder Regen vorhergesagt war. Stunden, die trocken waren und trocken vorhergesagt, zählen nicht mit.</p>
-      <p class="keys hkeys"><span class="key"><i class="kh"></i>Treffer: richtige Stunde</span> <span class="key"><i class="kn"></i>knapp daneben (bis 2 Std. zu früh oder zu spät)</span> <span class="key"><i class="kmi"></i>Regen verpasst</span> <span class="key"><i class="kfa"></i>Fehlalarm</span></p>
+      <p class="keys hkeys"><span class="key"><i class="kh"></i>Treffer</span> <span class="key"><i class="kn"></i>±2 Std.</span> <span class="key"><i class="kmi"></i>verpasst</span> <span class="key"><i class="kfa"></i>Fehlalarm</span></p>
       <div class="rank hrank" id="vhour"></div>
     </section>
 
     <h2 id="vseriesTitle">Vorhersage gegen Messung</h2>
     <div class="chartbox">
       <svg id="vseries" role="img" aria-label="Gemessene Temperatur und Vorhersagen der letzten 14 Tage"></svg>
-      <p class="keys"><span class="key"><i class="ko"></i>gemessen</span> <span class="key"><i class="kc"></i>gemeinsame Vorhersage</span> <span class="key"><i class="km"></i>einzelne Modelle</span></p>
+      <p class="keys"><span class="key"><i class="ko"></i>gemessen</span> <span class="key"><i class="kc"></i>gemeinsam</span> <span class="key"><i class="km"></i>Modelle</span></p>
       <p class="readout" id="vseriesOut">Fahr über die Kurve, um die Werte zu sehen.</p>
     </div>
     <p class="hint">Messwerte: Wetterstationen des Deutschen Wetterdienstes über Bright Sky. Alte Vorhersagen: Open-Meteo. Eine Station misst an einem Punkt, ein Modell rechnet für ein Gebiet von einigen Kilometern – kleine Abweichungen sind deshalb ganz normal.</p>
@@ -293,7 +293,7 @@
   <div id="dlgBody"></div>
 </dialog>
 <script src="sky.js?v=1"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

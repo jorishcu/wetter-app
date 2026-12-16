@@ -549,3 +549,19 @@ body { padding-bottom: calc(var(--navh) + 70px + env(safe-area-inset-bottom, 0px
 /* Erklärtexte aus (Einstellungen → Design): Hinweise und „Fahr mit dem Finger …“ verschwinden.
    Bleiben: Überschriften, Legenden, Messwerte, Uhrzeit des Radarbilds und die Quellenangabe. */
 :root[data-tips=off] .hint:not(.keep), :root[data-tips=off] .readout:not(:has(b)) { display: none; }
+
+/* Legenden: kurz, klein und leise – kleine Pillen statt dicker Balken */
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: calc(12px * var(--fs)); line-height: 1.6; color: var(--soft); margin: 8px 2px 0; }
+.keys > span:not(.key) { display: contents; }
+.keys > span[hidden] { display: none; }
+.key, .key:has(.kt1) { white-space: nowrap; margin: 0; display: inline-flex; align-items: center; gap: 5px; }
+.key i { width: 10px; margin: 0; border-radius: 99px; }
+.key i + i { margin-left: -4px; }
+.kb, .kr, .kt1, .kt2, .kt3, .ktb, .kh, .kn, .kmi, .kfa { height: 8px !important; width: 8px !important; }
+.hkeys { margin: 0 0 8px; }
+.legend { gap: 0; padding: 2px 14px 12px; font-size: calc(11px * var(--fs)); }
+.legend span { gap: 3px; margin-right: 8px; }
+.legend i { width: 12px; height: 6px; border-radius: 99px; }
+#vintro .short { display: none; color: var(--soft); font-size: calc(14px * var(--fs)); }
+:root[data-tips=off] #vintro .long { display: none; }
+:root[data-tips=off] #vintro .short { display: inline; }
