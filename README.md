@@ -29,3 +29,7 @@ Eine Wetter-App für den Browser, die **sechs Wettermodelle vergleicht** und dar
 ## Online stellen
 
 Die Seite wird über **GitHub Pages** veröffentlicht: *Settings → Pages → Branch `main`, Ordner `/ (root)` → Save*.
+
+## Als App installieren
+
+Die Seite lässt sich wie eine App auf den Startbildschirm legen (iPhone: Safari → Teilen → „Zum Home-Bildschirm“; Android: Chrome → Menü → „App installieren“). Das Symbol liegt in `icons/`, Name und Farben stehen in `manifest.webmanifest`. `sw.js` lädt immer zuerst aus dem Internet und zeigt nur ohne Verbindung die zuletzt gespeicherte Seite.
