@@ -15,12 +15,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Mein Wetter</h1>
+    <div class="toprow"><h1>Mein Wetter</h1>
+      <button type="button" class="gear" id="cfgBtn" aria-label="Startseite einstellen" title="Startseite einstellen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
     <form id="search" role="search" autocomplete="off">
       <input id="q" type="search" placeholder="Stadt suchen …" aria-label="Stadt suchen">
       <button type="button" id="locate">Mein Standort</button>
@@ -55,16 +57,53 @@
       </div>
     </section>
 
-    <a class="nowcast" id="nowcast" href="#radar" hidden></a>
+    <div id="blocks">
+    <div class="blk" data-blk="nowcast"><a class="nowcast" id="nowcast" href="#radar" hidden></a></div>
 
-    <section class="report">
+    <section class="blk report" data-blk="report">
       <h2>Kurz gesagt</h2>
       <div class="rcards" id="report"></div>
     </section>
 
-    <h2>Die nächsten 24 Stunden</h2>
-    <p class="hint">Große Zahl: gemeinsame Vorhersage. Darunter: von wo bis wo die Modelle liegen.</p>
-    <div class="hours" id="hours"></div>
+    <section class="blk" data-blk="hours">
+      <h2>Die nächsten 24 Stunden</h2>
+      <p class="hint">Große Zahl: gemeinsame Vorhersage. Darunter: von wo bis wo die Modelle liegen.</p>
+      <div class="hours" id="hours"></div>
+    </section>
+
+    <section class="blk" data-blk="radar" hidden>
+      <h2>Regenradar</h2>
+      <div class="hmapbox"><div id="hmap" role="img" aria-label="Kleine Regenradar-Karte"></div>
+        <a class="hmaplink" href="#radar"><span id="hmapTime">Lädt …</span><b>Großes Radar ›</b></a></div>
+    </section>
+
+    <section class="blk" data-blk="temp" hidden>
+      <h2>Temperatur, 48 Stunden</h2>
+      <div class="chartbox"><svg id="hchartT" class="hchart" role="img" aria-label="Temperaturverlauf der nächsten 48 Stunden"></svg>
+        <p class="readout" id="hchartTOut">Fahr mit dem Finger über die Kurve.</p></div>
+    </section>
+
+    <section class="blk" data-blk="rain" hidden>
+      <h2>Regen, 48 Stunden</h2>
+      <div class="chartbox"><svg id="hchartR" class="hchart" role="img" aria-label="Regen der nächsten 48 Stunden"></svg>
+        <p class="readout" id="hchartROut">Fahr mit dem Finger über die Balken.</p></div>
+    </section>
+
+    <section class="blk" data-blk="week" hidden>
+      <h2>Die nächsten 7 Tage</h2>
+      <div class="days" id="hweek"></div>
+    </section>
+
+    <section class="blk" data-blk="uv" hidden>
+      <h2>UV-Index</h2>
+      <div class="uvcard" id="huv"></div>
+    </section>
+
+    <section class="blk" data-blk="acc" hidden>
+      <h2>Wer lag zuletzt richtig?</h2>
+      <a class="acccard" id="hacc" href="#check">Lädt …</a>
+    </section>
+    </div>
   </section>
 
   <!-- ===== Verlauf ===== -->
@@ -210,6 +249,16 @@
     Die Seite aktualisiert sich alle 15 Minuten von selbst.
   </footer>
 </div>
+<dialog id="cfg" aria-labelledby="cfgTitle">
+  <div class="dlghead">
+    <h2 id="cfgTitle">Startseite einstellen</h2>
+    <button type="button" id="cfgClose" aria-label="Schließen">✕</button>
+  </div>
+  <p class="hint">Mit <b>+</b> und <b>−</b> zeigst oder versteckst du einen Baustein, mit den Pfeilen änderst du die Reihenfolge. Das große Wetterbild bleibt immer oben. Gespeichert wird nur auf diesem Gerät.</p>
+  <ol class="cfglist" id="cfgList"></ol>
+  <button type="button" class="cfgreset" id="cfgReset">Zurücksetzen</button>
+</dialog>
+
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="dlghead">
     <h2 id="dlgTitle">Modell</h2>
@@ -217,7 +266,7 @@
   </div>
   <div id="dlgBody"></div>
 </dialog>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

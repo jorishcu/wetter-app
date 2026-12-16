@@ -76,7 +76,7 @@ app: {
 
   // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
   // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
-  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox"].some(id => !$(id))) {
+  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox", "blocks", "cfg"].some(id => !$(id))) {
     let tried = false;
     try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
     if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
@@ -443,17 +443,20 @@ app: {
   }
 
   function renderDays() {
-    const days = data.days.slice(0, span);
+    $("span7").setAttribute("aria-pressed", span === 7);
+    $("span14").setAttribute("aria-pressed", span === 14);
+    $("days").innerHTML = daysHTML(span, sel);
+  }
+  function daysHTML(n, selI) {
+    const days = data.days.slice(0, n);
     const lowAll = days.map(d => Math.min(d.loMin, d.ens ? d.ens.lo10 : d.loMin));
     const highAll = days.map(d => Math.max(d.hiMax, d.ens ? d.ens.hi90 : d.hiMax));
     const mn = Math.min(...lowAll), mx = Math.max(...highAll), sp = Math.max(1, mx - mn);
     const P = v => ((v - mn) / sp * 100).toFixed(1);
-    $("span7").setAttribute("aria-pressed", span === 7);
-    $("span14").setAttribute("aria-pressed", span === 14);
-    $("days").innerHTML = days.map((d, i) => {
+    return days.map((d, i) => {
       const rain = d.ens ? (d.ens.prob >= 20 ? `<span class="rain">${d.ens.prob} % Regen</span>` : "")
         : d.wet ? `<span class="rain">${d.wet}/${d.n} Regen</span>` : "";
-      return `<button type="button" class="d${i >= 7 ? " far" : ""}" data-day="${i}" aria-pressed="${i === sel}">` +
+      return `<button type="button" class="d${i >= 7 ? " far" : ""}" data-day="${i}" aria-pressed="${i === selI}">` +
         `<span class="dn">${dayShort(d, i)}<span class="ag">Einigkeit ${d.agree.t}</span>${rain}${d.uv != null && d.uv >= 3 ? `<span class="duv">${uvBadge(d.uv, true)}</span>` : ""}</span>` +
         `${icon(d.k, false)}<span class="lo">${r(d.lo)}°</span>` +
         `<span class="track"><i class="band" style="left:${P(lowAll[i])}%;right:${100 - P(highAll[i])}%"></i>` +
@@ -490,19 +493,24 @@ app: {
   }
 
   // ---------- Kurven (Temperatur oder Regen), 48 Stunden ----------
-  function drawChart() {
-    const svg = $("chart");
-    if (!data) return;
-    $("tabTemp").setAttribute("aria-pressed", chartMode === "temp");
-    $("tabRain").setAttribute("aria-pressed", chartMode === "rain");
-    $("keyTemp").hidden = chartMode !== "temp";
-    $("keyRain").hidden = chartMode !== "rain";
-    const W = svg.clientWidth || 600, Hh = chartMode === "rain" ? 270 : 240;
+  // o: andere Kurve, z. B. auf der Startseite ({ svg, mode, out, cur })
+  function drawChart(o) {
+    const main = !o;
+    o = o || { svg: $("chart"), mode: chartMode, out: $("readout"), cur: "cursor" };
+    const svg = o.svg, cm = o.mode, fm = main ? focusModel : -1;
+    if (!data || (!main && !svg.clientWidth)) return;
+    if (main) {
+      $("tabTemp").setAttribute("aria-pressed", chartMode === "temp");
+      $("tabRain").setAttribute("aria-pressed", chartMode === "rain");
+      $("keyTemp").hidden = chartMode !== "temp";
+      $("keyRain").hidden = chartMode !== "rain";
+    }
+    const W = svg.clientWidth || 600, Hh = (cm === "rain" ? 270 : 240) - (main ? 0 : 40);
     const pad = { l: 38, r: 10, t: 14, b: 28 };
     const hs = data.hours.slice(data.start, data.start + 48).filter(Boolean);
     if (hs.length < 2) return;
     const X = i => pad.l + i / (hs.length - 1) * (W - pad.l - pad.r);
-    const rainMode = chartMode === "rain";
+    const rainMode = cm === "rain";
     // Regen: oben die Mengen (mm), unten ein Streifen mit der Wahrscheinlichkeit
     const probH = rainMode ? 46 : 0, plotB = Hh - pad.b - (rainMode ? probH + 12 : 0);
     const val = rainMode ? (p => p.rain) : (p => p.temp);
@@ -538,12 +546,12 @@ app: {
     }
     MODELS.forEach((m, mi) => {
       const pts = hs.map((h, i) => h.per[mi][rainMode ? "rain" : "temp"] == null ? null : `${X(i)},${Y(h.per[mi][rainMode ? "rain" : "temp"])}`).filter(Boolean);
-      if (pts.length > 1) s += `<polyline class="ml${mi === focusModel ? " hot" : ""}" points="${pts.join(" ")}"/>`;
+      if (pts.length > 1) s += `<polyline class="ml${mi === fm ? " hot" : ""}" points="${pts.join(" ")}"/>`;
     });
     if (!rainMode) s += `<polyline class="cons" points="${hs.map((h, i) => `${X(i)},${Y(h.temp)}`).join(" ")}"/>`;
-    if (focusModel >= 0) {
-      const last = hs.map((h, i) => [i, val(h.per[focusModel])]).filter(x => x[1] != null).pop();
-      if (last) s += `<text class="tag" x="${Math.min(X(last[0]), W - pad.r) - 4}" y="${Math.max(pad.t + 12, Y(last[1]) - 8)}" text-anchor="end">${esc(MODELS[focusModel].name)}</text>`;
+    if (fm >= 0) {
+      const last = hs.map((h, i) => [i, val(h.per[fm])]).filter(x => x[1] != null).pop();
+      if (last) s += `<text class="tag" x="${Math.min(X(last[0]), W - pad.r) - 4}" y="${Math.max(pad.t + 12, Y(last[1]) - 8)}" text-anchor="end">${esc(MODELS[fm].name)}</text>`;
     }
     if (rainMode) {
       const py = plotB + 12;
@@ -555,7 +563,7 @@ app: {
       });
       s += `<text class="ax plab" x="${pad.l + 6}" y="${py + 13}">Regenwahrscheinlichkeit</text>`;
     }
-    s += `<line id="cursor" class="cursor" y1="${pad.t}" y2="${Hh - pad.b}" x1="-10" x2="-10"/>`;
+    s += `<line id="${o.cur}" class="cursor" y1="${pad.t}" y2="${Hh - pad.b}" x1="-10" x2="-10"/>`;
     svg.style.height = Hh + "px";
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
     svg.innerHTML = s;
@@ -563,12 +571,12 @@ app: {
       const rect = svg.getBoundingClientRect(), x = (e.clientX - rect.left) / rect.width * W;
       const i = Math.max(0, Math.min(hs.length - 1, Math.round((x - pad.l) / (W - pad.l - pad.r) * (hs.length - 1))));
       const h = hs[i], dt = new Date(h.t.slice(0, 10) + "T12:00");
-      const c = $("cursor"); c.setAttribute("x1", X(i)); c.setAttribute("x2", X(i));
-      const f = focusModel >= 0 ? val(h.per[focusModel]) : null;
-      $("readout").innerHTML = `<b>${WD[dt.getDay()]}, ${+h.t.slice(11, 13)} Uhr:</b> ` + (rainMode
+      const c = $(o.cur); c.setAttribute("x1", X(i)); c.setAttribute("x2", X(i));
+      const f = fm >= 0 ? val(h.per[fm]) : null;
+      o.out.innerHTML = `<b>${WD[dt.getDay()]}, ${+h.t.slice(11, 13)} Uhr:</b> ` + (rainMode
         ? (h.prob != null ? `Regenwahrscheinlichkeit ${h.prob} % · ` : `${h.wet} von ${h.n} Modellen Regen · `) + `gemeinsam ${num(h.rain)} mm · Modelle ${num(h.rainMin)} bis ${num(h.rainMax)} mm`
         : `gemeinsam ${num(h.temp)}° · Modelle ${num(h.min)}° bis ${num(h.max)}°`) +
-        (f != null ? ` · ${esc(MODELS[focusModel].name)} ${num(f)}${unit}` : "");
+        (f != null ? ` · ${esc(MODELS[fm].name)} ${num(f)}${unit}` : "");
     };
   }
   const chartObserver = new ResizeObserver(() => drawChart());
@@ -612,7 +620,7 @@ app: {
   }
   function renderAll() {
     if (sel >= Math.min(span, data.days.length)) sel = 0;
-    renderNow(); renderHours(); renderDays(); renderModels(); drawChart(); renderInfo();
+    renderNow(); renderHours(); renderDays(); renderModels(); drawChart(); renderInfo(); renderHome();
   }
 
   let lastLoad = 0, busy = 0, retry, loading = false, failed = false;
@@ -1193,6 +1201,153 @@ app: {
     renderCheck();
   });
 
+  // ---------- Startseite zum Selbstbauen ----------
+  const BLOCKS = [
+    { id: "nowcast", name: "Regen-Kurzmeldung", about: "Regnet es gleich? Laut Radar, für die nächsten 2 Stunden." },
+    { id: "report", name: "Kurz gesagt", about: "Heute, morgen, übermorgen auf einen Blick." },
+    { id: "hours", name: "Die nächsten 24 Stunden", about: "Stunde für Stunde zum Wischen." },
+    { id: "radar", name: "Regenradar (klein)", about: "Kleine Karte mit dem aktuellen Radarbild." },
+    { id: "temp", name: "Temperatur-Kurve", about: "48 Stunden, alle Modelle." },
+    { id: "rain", name: "Regen-Kurve", about: "48 Stunden Regenmenge und Wahrscheinlichkeit." },
+    { id: "week", name: "Die nächsten 7 Tage", about: "Tagesliste mit Temperaturbalken." },
+    { id: "uv", name: "UV-Index", about: "Wie stark die Sonne ist – mit Tipp." },
+    { id: "acc", name: "Wer lag zuletzt richtig?", about: "Das genaueste Modell der letzten 7 Tage." }
+  ];
+  const DEFAULT_LAYOUT = BLOCKS.map(b => ({ id: b.id, on: ["nowcast", "report", "hours"].includes(b.id) }));
+  function loadLayout() {
+    const saved = load("wetter-start", null);
+    if (!Array.isArray(saved)) return DEFAULT_LAYOUT.map(x => ({ ...x }));
+    const list = saved.filter(x => BLOCKS.some(b => b.id === x.id));
+    BLOCKS.forEach(b => { if (!list.some(x => x.id === b.id)) list.push({ id: b.id, on: false }); }); // neue Bausteine hinten anfügen
+    return list;
+  }
+  let layout = loadLayout();
+  const isOn = id => layout.some(x => x.id === id && x.on);
+
+  function applyLayout() {
+    const box = $("blocks");
+    layout.forEach(x => {
+      const el = box.querySelector(`[data-blk="${x.id}"]`);
+      box.appendChild(el);
+      el.hidden = !x.on;
+    });
+    if (data) renderHome();
+  }
+
+  function renderCfg() {
+    $("cfgList").innerHTML = layout.map((x, i) => {
+      const b = BLOCKS.find(b => b.id === x.id);
+      return `<li class="${x.on ? "on" : ""}"><span class="cn"><b>${esc(b.name)}</b><small>${esc(b.about)}</small></span>` +
+        `<button type="button" data-mv="${i},-1" aria-label="${esc(b.name)} nach oben"${i === 0 ? " disabled" : ""}>↑</button>` +
+        `<button type="button" data-mv="${i},1" aria-label="${esc(b.name)} nach unten"${i === layout.length - 1 ? " disabled" : ""}>↓</button>` +
+        `<button type="button" class="tg" data-tg="${i}" aria-pressed="${x.on}" aria-label="${esc(b.name)} ${x.on ? "ausblenden" : "anzeigen"}">${x.on ? "−" : "+"}</button></li>`;
+    }).join("");
+  }
+  $("cfgBtn").addEventListener("click", () => { renderCfg(); const d = $("cfg"); d.showModal ? d.showModal() : d.setAttribute("open", ""); });
+  $("cfgClose").addEventListener("click", () => $("cfg").close());
+  $("cfg").addEventListener("click", e => {
+    if (e.target === $("cfg")) return $("cfg").close();
+    const mv = e.target.closest("[data-mv]"), tg = e.target.closest("[data-tg]");
+    if (mv) {
+      const [i, d] = mv.dataset.mv.split(",").map(Number), j = i + d;
+      if (j < 0 || j >= layout.length) return;
+      [layout[i], layout[j]] = [layout[j], layout[i]];
+    } else if (tg) layout[+tg.dataset.tg].on = !layout[+tg.dataset.tg].on;
+    else return;
+    save("wetter-start", layout);
+    renderCfg(); applyLayout();
+    const focus = mv ? $("cfgList").querySelector(`[data-mv="${+mv.dataset.mv.split(",")[0] + +mv.dataset.mv.split(",")[1]},${mv.dataset.mv.split(",")[1]}"]`) : $("cfgList").querySelector(`[data-tg="${tg.dataset.tg}"]`);
+    if (focus && !focus.disabled) focus.focus();
+  });
+  $("cfgReset").addEventListener("click", () => {
+    layout = DEFAULT_LAYOUT.map(x => ({ ...x }));
+    save("wetter-start", layout);
+    renderCfg(); applyLayout();
+  });
+
+  function renderHome() {
+    if (!data) return;
+    if (isOn("temp")) drawChart({ svg: $("hchartT"), mode: "temp", out: $("hchartTOut"), cur: "hcurT" });
+    if (isOn("rain")) drawChart({ svg: $("hchartR"), mode: "rain", out: $("hchartROut"), cur: "hcurR" });
+    if (isOn("week")) $("hweek").innerHTML = daysHTML(7, -1);
+    if (isOn("uv")) renderHomeUV();
+    if (isOn("radar") && view === "jetzt") homeRadar.show();
+    if (isOn("acc")) renderHomeAcc(true);
+  }
+
+  function renderHomeUV() {
+    const v = data.uvNow, d0 = data.days[0];
+    if (v == null && (!d0 || d0.uv == null)) { $("huv").innerHTML = `<p class="empty">Gerade kein UV-Wert verfügbar.</p>`; return; }
+    const now = v ?? 0, L = uvLevel(now), max = d0?.uv;
+    const today = data.hours.filter(h => h && h.t.slice(0, 10) === data.hours[data.start]?.t.slice(0, 10) && h.uv != null);
+    const top = Math.max(3, ...today.map(h => h.uv));
+    const bars = today.filter(h => { const hr = +h.t.slice(11, 13); return hr >= 6 && hr <= 20; }).map(h =>
+      `<i style="height:${Math.max(3, h.uv / top * 100)}%;background:${uvLevel(h.uv).c}" title="${+h.t.slice(11, 13)} Uhr: UV ${num(h.uv)}"><span>${+h.t.slice(11, 13) % 3 === 0 ? +h.t.slice(11, 13) : ""}</span></i>`).join("");
+    $("huv").innerHTML = `<div class="uvbig" style="--uv:${L.c}"><b>${Math.round(now)}</b><span>${L.t}</span></div>` +
+      `<div class="uvtxt"><p><b>Jetzt UV ${Math.round(now)}</b>${max != null ? ` · heute bis ${uvBadge(max, true)}` : ""}</p><p>${esc(uvLevel(Math.max(now, max ?? 0)).tip)}</p></div>` +
+      (bars ? `<div class="uvbars" aria-label="UV-Index heute im Tagesverlauf">${bars}</div>` : "");
+  }
+
+  async function renderHomeAcc(load) {
+    const el = $("hacc"), c = cities[cur];
+    if (load && (!vres || vkey !== c.lat + "," + c.lon)) {
+      el.textContent = "Prüft die Vorhersagen der letzten 7 Tage …";
+      await loadCheck(c);
+    }
+    if (!vres || vkey !== c.lat + "," + c.lon) { el.innerHTML = esc($("vintro").textContent) + " <b>Zum Check ›</b>"; return; }
+    const list = statsFor(1, 7).list.filter(x => x.mae != null && x.n >= 48);
+    if (!list.length) { el.innerHTML = "Noch zu wenige Messwerte für einen Vergleich. <b>Zum Check ›</b>"; return; }
+    const models = list.filter(x => !x.cons).sort((a, b) => a.mae - b.mae), best = models[0], cons = list.find(x => x.cons);
+    const rain = statsFor(1, 7).list.filter(x => !x.cons && x.acc != null).sort((a, b) => b.acc - a.acc)[0];
+    el.innerHTML = `<span class="accmedal">🏆</span><span><b class="accname">${esc(best.name)}</b> war in den letzten 7 Tagen am genauesten: ` +
+      `im Schnitt nur <b>${num(best.mae)}°</b> daneben` + (cons ? ` (gemeinsame Vorhersage: ${num(cons.mae)}°)` : "") + "." +
+      (rain ? ` Beim Regen lag <b>${esc(rain.name)}</b> vorn (${r(rain.acc * 100)} % der Tage richtig).` : "") +
+      ` <small>Station ${esc(vres.station.name)} · Vorhersage vom Vortag</small> <b class="go">Zum Check ›</b></span>`;
+  }
+
+  // Kleine Radarkarte: das neueste Radarbild, ohne Bedienung; Antippen öffnet das große Radar
+  const homeRadar = {
+    map: null, layer: null, marker: null, ref: 0,
+    async show() {
+      try { await loadLeaflet(); } catch (e) { $("hmapTime").textContent = "Karte nicht verfügbar"; return; }
+      if (!this.map) {
+        this.map = L.map("hmap", { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+          boxZoom: false, keyboard: false, touchZoom: false, tap: false });
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 11, attribution: '© <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://www.dwd.de/">DWD</a>' }).addTo(this.map);
+        this.map.on("click", () => { location.hash = "radar"; });
+      }
+      this.map.invalidateSize();
+      const c = cities[cur];
+      if (this.marker) this.marker.remove();
+      this.marker = L.circleMarker([c.lat, c.lon], { radius: 6, color: "#fff", weight: 3, fillColor: "#e8590c", fillOpacity: 1, interactive: false }).addTo(this.map);
+      if (inRadar(c)) this.map.setView([c.lat, c.lon], 8); else this.map.fitBounds([[47.2, 5.8], [55.1, 15.1]]);
+      let ref = rseries && rseries.ref;
+      if (!ref) { try { ref = (await radarSeries({ lat: 51, lon: 10 }))?.ref; } catch (e) {} }
+      if (!ref) { $("hmapTime").textContent = "Radar gerade nicht erreichbar"; return; }
+      $("hmapTime").textContent = "Radarbild " + hhmm(ref) + " Uhr";
+      if (ref === this.ref) return;
+      this.ref = ref;
+      const sw = L.CRS.EPSG3857.project(L.latLng(RBOUNDS[0])), ne = L.CRS.EPSG3857.project(L.latLng(RBOUNDS[1]));
+      const w = 900, h = Math.round(w * (ne.y - sw.y) / (ne.x - sw.x));
+      const url = WMS + "?" + new URLSearchParams({ service: "WMS", version: "1.1.1", request: "GetMap", layers: RLAYER, styles: "", format: "image/png",
+        transparent: "true", srs: "EPSG:3857", bbox: [sw.x, sw.y, ne.x, ne.y].join(","), width: w, height: h, time: iso(ref) });
+      if (this.layer) this.layer.remove();
+      this.layer = L.imageOverlay(url, RBOUNDS, { opacity: .8, interactive: false, className: "rframe" }).addTo(this.map);
+    }
+  };
+
+  $("hweek").addEventListener("click", e => {
+    const b = e.target.closest("button[data-day]");
+    if (!b || !data) return;
+    sel = +b.dataset.day; renderDays(); renderModels();
+    location.hash = "tage";
+  });
+  new ResizeObserver(() => {
+    if (view !== "jetzt" || !data) return;
+    if (isOn("temp")) drawChart({ svg: $("hchartT"), mode: "temp", out: $("hchartTOut"), cur: "hcurT" });
+    if (isOn("rain")) drawChart({ svg: $("hchartR"), mode: "rain", out: $("hchartROut"), cur: "hcurR" });
+  }).observe($("blocks"));
+
   // ---------- Menüpunkte ----------
   const VIEWS = ["jetzt", "tage", "radar", "verlauf", "check", "info"];
   let view = "";
@@ -1206,6 +1361,7 @@ app: {
     if (v !== "radar") radar.stop();
     if (v === "radar") radar.show();
     if (v === "verlauf") drawChart();
+    if (v === "jetzt") renderHome();
     if (v === "check") loadCheck(cities[cur]);
     if (!first) window.scrollTo(0, 0);
     const el = $("view-" + v);
@@ -1346,6 +1502,7 @@ app: {
     document.documentElement.style.setProperty("--navh", (fixed ? n.offsetHeight : 0) + "px");
   }).observe($("nav"));
 
+  applyLayout();
   route();
   refresh();
 }
