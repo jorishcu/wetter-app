@@ -1386,7 +1386,8 @@ app: {
     ["r", "Ecken", [[0, "Eckig"], [1, "Rund"]]],
     ["motion", "Bewegung", [["on", "An"], ["off", "Aus"]]],
     ["fs", "Schriftgröße", [[0.9, "Klein"], [1, "Normal"], [1.15, "Groß"]]],
-    ["font", "Schriftart", [["modern", "Modern"], ["klassisch", "Klassisch"]]]
+    ["font", "Schriftart", [["modern", "Modern"], ["klassisch", "Klassisch"]]],
+    ["tips", "Erklärtexte", [["on", "An"], ["off", "Aus"]]]
   ];
   const BGS = [["plain", "Einfarbig"], ["grad", "Verlauf"], ["sunset", "Abendrot"], ["night", "Nacht"]];
   function renderDesign() {
@@ -1516,11 +1517,11 @@ app: {
   }).observe($("blocks"));
 
   // ---------- Menüpunkte ----------
-  // Untere Leiste: vier Reiter. „Vorschau“ fasst Tage, Stunden-Verlauf und Radar zusammen.
-  const VIEWS = ["jetzt", "tage", "verlauf", "radar", "check", "einstellungen"];
+  // Untere Leiste: vier Reiter. „Vorschau“ fasst Stunden-Verlauf, Tage und Radar zusammen.
+  const VIEWS = ["jetzt", "verlauf", "tage", "radar", "check", "einstellungen"];
   const TABS = ["jetzt", "vorschau", "check", "einstellungen"];
   const tabOf = v => ["tage", "verlauf", "radar"].includes(v) ? "vorschau" : v;
-  const FIRST = { jetzt: "jetzt", vorschau: "tage", check: "check", einstellungen: "einstellungen" };
+  const FIRST = { jetzt: "jetzt", vorschau: "verlauf", check: "check", einstellungen: "einstellungen" };
   let view = "";
   function route() {
     let h = location.hash.slice(1);

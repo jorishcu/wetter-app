@@ -545,3 +545,7 @@ body { padding-bottom: calc(var(--navh) + 70px + env(safe-area-inset-bottom, 0px
 /* Ohne Unschärfe (ältere Browser): fast deckend, damit es lesbar bleibt */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabbar { --glass: light-dark(rgba(250,250,252,.94), rgba(28,34,48,.94)); } }
 :root[data-view=einstellungen] .cities { display: none; }
+
+/* Erklärtexte aus (Einstellungen → Design): Hinweise und „Fahr mit dem Finger …“ verschwinden.
+   Bleiben: Überschriften, Legenden, Messwerte, Uhrzeit des Radarbilds und die Quellenangabe. */
+:root[data-tips=off] .hint:not(.keep), :root[data-tips=off] .readout:not(:has(b)) { display: none; }
