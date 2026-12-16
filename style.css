@@ -190,7 +190,7 @@ dialog::backdrop { background: rgba(8, 20, 40, .55); }
 .nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .view > h2:first-child, .view > .headrow:first-child { margin-top: 14px; }
 @media (max-width: 700px) {
-  body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
   .nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0; gap: 2px;
          padding: 6px max(6px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 24px rgba(0,0,0,.08); }
   .nav a { flex-direction: column; gap: 2px; font-size: 12px; min-height: 52px; padding: 4px 0; }
@@ -298,3 +298,16 @@ dialog::backdrop { background: rgba(8, 20, 40, .55); }
 .rank .bar.stack i.sm, .kmi { background: #e8590c !important; }
 .rank .bar.stack i.sf, .kfa { background: #b9a6d8 !important; }
 .kh, .kn, .kmi, .kfa { height: 10px !important; }
+
+/* Leiste unten: zuletzt aktualisiert */
+@media (min-width: 701px) { body { padding-bottom: 56px; } }
+.upd { position: fixed; z-index: 19; left: 50%; transform: translateX(-50%); bottom: calc(var(--navh, 0px) + 8px); min-height: 30px; max-width: calc(100% - 16px);
+  padding: 4px 14px; border-radius: 15px; font-size: 13px; color: var(--soft); background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 4px 14px rgba(0,0,0,.1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.upd span { overflow: hidden; text-overflow: ellipsis; }
+.upd b { color: var(--ink); font-weight: 600; }
+.upd .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2fb26b; }
+.upd .dot.spin { background: var(--blue); animation: updpulse 1s ease-in-out infinite; }
+.upd.err .dot { background: #d0342c; }
+@keyframes updpulse { 50% { opacity: .25; } }
+@media (max-width: 700px) { .upd { bottom: calc(var(--navh, 76px) + 6px); font-size: 12px; } }
