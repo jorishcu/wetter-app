@@ -76,7 +76,7 @@ app: {
 
   // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
   // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
-  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "leadBox", "periodBox"].some(id => !$(id))) {
+  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "periodBox"].some(id => !$(id))) {
     let tried = false;
     try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
     if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
@@ -803,9 +803,10 @@ app: {
   // 3. Für den gewählten Zeitraum (ganze, abgeschlossene Tage) vergleichen
   const PREV = "https://previous-runs-api.open-meteo.com/v1/forecast";
   const OBS = "https://api.brightsky.dev/weather";
-  const LEADS = [1, 2, 3, 5, 7], PERIODS = [1, 3, 7, 14, 30], VDAYS = 30, RAIN_DAY_V = 0.5;
-  let vlead = load("wetter-vorlauf", 1), vperiod = load("wetter-zeitraum", 7);
-  if (!LEADS.includes(vlead)) vlead = 1;
+  // Verglichen wird immer die Vorhersage vom Vortag; die Kurve zeigt zusätzlich längere Vorläufe
+  const LEADS = [1, 2, 3, 5, 7], PERIODS = [1, 3, 7, 14], VDAYS = 15, RAIN_DAY_V = 0.5;
+  const vlead = 1;
+  let vperiod = load("wetter-zeitraum", 7);
   if (!PERIODS.includes(vperiod)) vperiod = 7;
   let vres = null, vkey = "", vbusy = 0;
 
@@ -922,7 +923,6 @@ app: {
   }
 
   function renderCheck() {
-    document.querySelectorAll("#leadBox button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.lead === vlead));
     document.querySelectorAll("#periodBox button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.period === vperiod));
     if (!vres) return;
     const c = cities[cur], st = vres.station;
@@ -934,8 +934,8 @@ app: {
       clearCheck(); return;
     }
     const range = days.length === 1 ? dm(days[0]) : `${dm(days[0])} bis ${dm(days[days.length - 1])}`;
-    $("vintro").innerHTML = `Was die Modelle <b>${leadText(vlead)} vorher</b> vorhergesagt haben – verglichen mit dem, was die Station <b>${esc(st.name)}</b>` +
-      (st.dist != null ? ` (${num(st.dist / 1000, 0)} km von ${esc(c.name)})` : "") + ` wirklich gemessen hat (Zeitraum: ${range}). Die Vorhersagen gelten genau für den Ort der Station.` +
+    $("vintro").innerHTML = `Was die Modelle <b>jeweils am Vortag</b> vorhergesagt haben – verglichen mit dem, was die Station <b>${esc(st.name)}</b>` +
+      (st.dist != null ? ` (${num(st.dist / 1000, 0)} km von ${esc(c.name)})` : "") + ` an genau diesen Tagen wirklich gemessen hat (${range}). Die Vorhersagen gelten genau für den Ort der Station.` +
       (vperiod <= 3 ? ` <span class="pr">Bei so wenigen Tagen spielt auch Glück eine Rolle.</span>` : "");
 
     // Temperatur-Rangliste
@@ -1006,7 +1006,7 @@ app: {
     const svg = $("vseries");
     if (!vres || !svg.clientWidth) return;
     const { rows } = statsFor(vlead, vperiod);
-    $("vseriesTitle").textContent = `Messung gegen Vorhersage von ${leadText(vlead)} vorher`;
+    $("vseriesTitle").textContent = "Messung gegen Vorhersage vom Vortag";
     if (rows.length < 2) { svg.innerHTML = ""; return; }
     const W = svg.clientWidth, Hh = 240, pad = { l: 34, r: 10, t: 14, b: 28 };
     const vals = rows.flatMap(r => [r.o.t, r.ct, ...r.t]).filter(v => v != null);
@@ -1049,12 +1049,6 @@ app: {
   const checkObserver = new ResizeObserver(() => { if (view === "check") { drawLead(); drawSeries(); } });
   checkObserver.observe($("vlead"));
 
-  $("leadBox").addEventListener("click", e => {
-    const b = e.target.closest("button[data-lead]");
-    if (!b) return;
-    vlead = +b.dataset.lead; save("wetter-vorlauf", vlead);
-    renderCheck();
-  });
   $("periodBox").addEventListener("click", e => {
     const b = e.target.closest("button[data-period]");
     if (!b) return;

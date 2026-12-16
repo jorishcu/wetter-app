@@ -10,7 +10,7 @@ Eine Wetter-App für den Browser, die **sechs Wettermodelle vergleicht** und dar
 - **14 Tage:** Wo nur noch 1–2 Modelle rechnen, fließen die Ensembles in Temperatur und Regen mit ein.
 - **Einigkeit:** Wie weit die Modelle auseinanderliegen – bis 1,5° hoch, bis 3° mittel, darüber gering.
 - **Regenradar:** Radarbilder des Deutschen Wetterdienstes alle 5 Minuten – die letzte Stunde gemessen, 2 Stunden Vorhersage – als animierte Karte, dazu „Regen in X Minuten“ für den gewählten Ort (nur Deutschland und Grenzgebiete).
-- **Check:** Wie genau waren die Modelle? Alte Vorhersagen (1–7 Tage vorher, Open-Meteo „Previous Runs“) werden mit den Messwerten der nächsten Wetterstation (DWD über Bright Sky) der letzten 30 Tage verglichen – mittlerer Temperaturfehler, Tendenz zu warm/kalt und Trefferquote bei Regen.
+- **Check:** Wie genau waren die Modelle? Alte Vorhersagen (vom Vortag, Open-Meteo „Previous Runs“, für den Ort der Station) werden mit den Messwerten der nächsten Wetterstation (DWD über Bright Sky) der letzten 1, 3, 7 oder 14 Tage verglichen; eine Kurve zeigt zusätzlich Vorläufe bis 7 Tage – mittlerer Temperaturfehler, Tendenz zu warm/kalt und Trefferquote bei Regen.
 - **Ansichten:** 48-Stunden-Kurven für Temperatur und Regen mit allen Modellen, 7- oder 14-Tage-Liste, Modellvergleich pro Tag und eine Einzelansicht pro Modell mit Wettertexten.
 
 - **Daten:** [Open-Meteo](https://open-meteo.com/) – kostenlos, ohne Anmeldung und ohne Schlüssel (Lizenz CC BY 4.0).

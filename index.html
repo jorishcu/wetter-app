@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="wrap">
@@ -129,21 +129,12 @@
   <section class="view" id="view-check" data-view="check" hidden>
     <h2 class="vh">Wie genau waren die Modelle?</h2>
     <div class="vctl">
-      <div><span class="lab">Vorhersage von … vorher</span>
-        <div class="seg" id="leadBox" role="group" aria-label="Vorhersage von wie vielen Tagen vorher">
-          <button type="button" data-lead="1">1 Tag</button>
-          <button type="button" data-lead="2">2</button>
-          <button type="button" data-lead="3">3</button>
-          <button type="button" data-lead="5">5</button>
-          <button type="button" data-lead="7">7 Tage</button>
-        </div></div>
       <div><span class="lab">Geprüfter Zeitraum: die letzten …</span>
         <div class="seg" id="periodBox" role="group" aria-label="Geprüfter Zeitraum">
           <button type="button" data-period="1">1 Tag</button>
-          <button type="button" data-period="3">3</button>
-          <button type="button" data-period="7">7</button>
-          <button type="button" data-period="14">14</button>
-          <button type="button" data-period="30">30 Tage</button>
+          <button type="button" data-period="3">3 Tage</button>
+          <button type="button" data-period="7">7 Tage</button>
+          <button type="button" data-period="14">14 Tage</button>
         </div></div>
     </div>
     <p class="verdict" id="vintro">Lädt die alten Vorhersagen und die Messwerte …</p>
@@ -162,6 +153,7 @@
     </div>
 
     <h2>Je weiter voraus, desto ungenauer</h2>
+    <p class="hint">Dieselben Tage – aber mit Vorhersagen, die 1, 2, 3, 5 oder 7 Tage vorher gemacht wurden.</p>
     <div class="chartbox">
       <svg id="vlead" role="img" aria-label="Mittlerer Temperaturfehler nach Vorlaufzeit"></svg>
       <p class="readout" id="vleadOut">Fahr über die Kurve, um die Werte zu sehen.</p>
@@ -209,6 +201,6 @@
   </div>
   <div id="dlgBody"></div>
 </dialog>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
