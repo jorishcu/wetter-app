@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="wrap">
@@ -29,6 +29,7 @@
     <a href="#verlauf" data-view="verlauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg>Verlauf</a>
     <a href="#tage" data-view="tage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Tage</a>
     <a href="#radar" data-view="radar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Radar</a>
+    <a href="#check" data-view="check"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Check</a>
     <a href="#info" data-view="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Info</a>
   </nav>
 
@@ -124,6 +125,48 @@
     </section>
   </section>
 
+  <!-- ===== Check: Wie genau waren die Modelle? ===== -->
+  <section class="view" id="view-check" data-view="check" hidden>
+    <div class="headrow">
+      <h2>Wie genau waren die Modelle?</h2>
+      <div class="seg" id="leadBox" role="group" aria-label="Wie lange vorher">
+        <button type="button" data-lead="1">1 Tag</button>
+        <button type="button" data-lead="2">2</button>
+        <button type="button" data-lead="3">3</button>
+        <button type="button" data-lead="5">5</button>
+        <button type="button" data-lead="7">7 Tage</button>
+      </div>
+    </div>
+    <p class="verdict" id="vintro">Lädt die alten Vorhersagen und die Messwerte …</p>
+
+    <div class="vgrid">
+      <section class="vcard">
+        <h3>Temperatur: mittlerer Fehler</h3>
+        <p class="hint">Wie viel Grad die Vorhersage im Schnitt danebenlag. Kürzer ist besser.</p>
+        <div class="rank" id="vtemp"></div>
+      </section>
+      <section class="vcard">
+        <h3>Regen: Trefferquote</h3>
+        <p class="hint">An wie vielen Tagen „Regen ja oder nein“ stimmte (Regentag ab 0,5 mm). Länger ist besser.</p>
+        <div class="rank" id="vrain"></div>
+      </section>
+    </div>
+
+    <h2>Je weiter voraus, desto ungenauer</h2>
+    <div class="chartbox">
+      <svg id="vlead" role="img" aria-label="Mittlerer Temperaturfehler nach Vorlaufzeit"></svg>
+      <p class="readout" id="vleadOut">Fahr über die Kurve, um die Werte zu sehen.</p>
+    </div>
+
+    <h2 id="vseriesTitle">Vorhersage gegen Messung</h2>
+    <div class="chartbox">
+      <svg id="vseries" role="img" aria-label="Gemessene Temperatur und Vorhersagen der letzten 14 Tage"></svg>
+      <p class="keys"><span class="key"><i class="ko"></i>gemessen</span> <span class="key"><i class="kc"></i>gemeinsame Vorhersage</span> <span class="key"><i class="km"></i>einzelne Modelle</span></p>
+      <p class="readout" id="vseriesOut">Fahr über die Kurve, um die Werte zu sehen.</p>
+    </div>
+    <p class="hint">Messwerte: Wetterstationen des Deutschen Wetterdienstes über Bright Sky. Alte Vorhersagen: Open-Meteo. Eine Station misst an einem Punkt, ein Modell rechnet für ein Gebiet von einigen Kilometern – kleine Abweichungen sind deshalb ganz normal.</p>
+  </section>
+
   <!-- ===== Info ===== -->
   <section class="view" id="view-info" data-view="info" hidden>
     <section class="how">
@@ -146,7 +189,7 @@
 
   <footer>
     Wetterdaten: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0) mit Modellen von DWD, EZMW, NOAA, Météo-France, Met Office und Environment Canada.
-    Radar: <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>. Karte: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende.
+    Radar und Messwerte: <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> (Messwerte über <a href="https://brightsky.dev/">Bright Sky</a>). Karte: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende.
     Die Seite aktualisiert sich alle 15 Minuten von selbst.
   </footer>
 </div>
@@ -157,6 +200,6 @@
   </div>
   <div id="dlgBody"></div>
 </dialog>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
