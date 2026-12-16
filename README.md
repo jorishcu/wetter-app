@@ -41,9 +41,9 @@ Der Stil „Ruhig“ (Standard) ist in Figma entworfen: Datei „Wetter-App – 
 
 ## Bedienung
 
-- Untere Leiste im „Liquid Glass“-Stil (wie iOS 26): eine schwebende, durchscheinende Glas-Pille mit vier Reitern – **Jetzt** (Startseite), **Vorschau** (Tage, Stunden-Verlauf und Radar), **Check** und **Einstellungen**. Beim Runterscrollen schrumpft sie auf die Symbole, beim Hochscrollen kommt sie zurück. Auf dem Handy wechselt Wischen nach links/rechts den Reiter.
+- Untere Leiste im „Liquid Glass“-Stil (wie iOS 26): eine schwebende, durchscheinende Glas-Pille mit vier Reitern – **Jetzt** (Startseite), **Vorschau** (Stunden-Verlauf, Tage und Radar), **Check** und **Einstellungen**. Beim Runterscrollen schrumpft sie auf die Symbole, beim Hochscrollen kommt sie zurück. Auf dem Handy wechselt Wischen nach links/rechts den Reiter.
 - Einstellungen: **Ort** (Stadt suchen, Mein Standort, Orte entfernen), **Startseite**, **Design** und **Info** (so entsteht die Vorhersage, die Modelle).
 - „Mein Standort“ zeigt den Namen des Ortsteils (OpenStreetMap/Nominatim), z. B. „HafenCity, Hamburg“.
 - Temperaturbalken sind nach Temperatur eingefärbt (blau kalt, fast weiß um 0°, gelb mild, orange um 20°, rot ab 30°).
 - Startseite selbst bauen: Einstellungen → Startseite – Bausteine an/aus (+/−) und Reihenfolge (↑/↓): Regen-Kurzmeldung, Kurz gesagt, 24 Stunden, kleines Regenradar, Temperatur- und Regen-Kurve, 7 Tage, UV-Index, genauestes Modell. Gespeichert nur auf dem eigenen Gerät.
-- Design selbst wählen (Einstellungen → Design): Akzentfarbe, hell/dunkel, Hintergrund, durchsichtige Kästen, Rahmen, Ecken, Schriftgröße, Schriftart, Bewegung. `design.js` wendet die gespeicherte Wahl schon vor dem Zeichnen an.
+- Design selbst wählen (Einstellungen → Design): Akzentfarbe, hell/dunkel, Hintergrund, durchsichtige Kästen, Rahmen, Ecken, Schriftgröße, Schriftart, Bewegung und Erklärtexte (an/aus: blendet Hinweise wie „Tipp einen Tag an …“ oder „Fahr mit dem Finger über die Kurve“ aus; Legenden, Messwerte und Quellen bleiben). `design.js` wendet die gespeicherte Wahl schon vor dem Zeichnen an.
