@@ -9,6 +9,7 @@ Eine Wetter-App für den Browser, die **sechs Wettermodelle vergleicht** und dar
 - **Ensembles:** ICON, ECMWF und GFS rechnen je 31–51-mal mit leicht veränderten Startwerten (zusammen 122 Läufe). Daraus kommt die Regenwahrscheinlichkeit in Prozent.
 - **14 Tage:** Wo nur noch 1–2 Modelle rechnen, fließen die Ensembles in Temperatur und Regen mit ein.
 - **Einigkeit:** Wie weit die Modelle auseinanderliegen – bis 1,5° hoch, bis 3° mittel, darüber gering.
+- **Regenradar:** Radarbilder des Deutschen Wetterdienstes alle 5 Minuten – die letzte Stunde gemessen, 2 Stunden Vorhersage – als animierte Karte, dazu „Regen in X Minuten“ für den gewählten Ort (nur Deutschland und Grenzgebiete).
 - **Ansichten:** 48-Stunden-Kurven für Temperatur und Regen mit allen Modellen, 7- oder 14-Tage-Liste, Modellvergleich pro Tag und eine Einzelansicht pro Modell mit Wettertexten.
 
 - **Daten:** [Open-Meteo](https://open-meteo.com/) – kostenlos, ohne Anmeldung und ohne Schlüssel (Lizenz CC BY 4.0).
@@ -21,7 +22,8 @@ Eine Wetter-App für den Browser, die **sechs Wettermodelle vergleicht** und dar
 |--------------|--------------------------------------------------|
 | `index.html` | Aufbau der Seite                                 |
 | `style.css`  | Aussehen (Farben, Schriften, Abstände)           |
-| `app.js`     | Logik: Wetter laden, Suche, Zeichnungen          |
+| `app.js`     | Logik: Wetter laden, Suche, Zeichnungen, Radar   |
+| `vendor/leaflet/` | Kartenbibliothek [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-Lizenz) |
 
 ## Online stellen
 

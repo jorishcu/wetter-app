@@ -76,7 +76,7 @@ app: {
 
   // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
   // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
-  if (["tabs", "spanBox", "report", "dlg"].some(id => !$(id))) {
+  if (["tabs", "spanBox", "report", "dlg", "nav", "map"].some(id => !$(id))) {
     let tried = false;
     try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
     if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
@@ -373,7 +373,7 @@ app: {
     ].filter(Boolean).map(s => `<span>${s}</span>`).join("");
     $("report").innerHTML = days.slice(0, 3).map((d, i) =>
       `<p><b>${dayName(d, i)}:</b> ${esc(dayText({ code: d.code, lo: d.lo, hi: d.hi, rain: d.rain, sun: d.sun, wind: d.wind }))}` +
-      (d.ens ? ` <span class="pr">Regenwahrscheinlichkeit ${d.ens.prob} %.</span>` : "") + `</p>`).join("");
+      (d.ens ? ` <span class="pr">Regenwahrscheinlichkeit ${d.ens.prob}&nbsp;%.</span>` : "") + `</p>`).join("");
   }
 
   function renderHours() {
@@ -556,7 +556,7 @@ app: {
   }
   function renderAll() {
     if (sel >= Math.min(span, data.days.length)) sel = 0;
-    renderNow(); renderHours(); renderDays(); renderModels(); drawChart();
+    renderNow(); renderHours(); renderDays(); renderModels(); drawChart(); renderInfo();
   }
 
   let lastLoad = 0, busy = 0, retry;
@@ -566,6 +566,8 @@ app: {
     renderCities();
     status(`Frage ${MODELS.length} Wettermodelle für ${c.name} ab …`);
     const ensP = getEnsemble(c).catch(() => null); // läuft parallel
+    updateNowcast(c);                               // Regenradar für diesen Ort, auch parallel
+    if (radar.map) radar.place();
     try {
       const raw = await getModels(c);
       if (ticket !== busy) return; // inzwischen wurde eine andere Stadt gewählt
@@ -599,6 +601,218 @@ app: {
     if (i < 0) { cities.push(c); i = cities.length - 1; save("wetter-staedte", cities); }
     select(i);
   }
+
+  // ---------- Regenradar (Deutscher Wetterdienst) ----------
+  // Eine Kartenebene des DWD mit Radarbildern alle 5 Minuten: gemessen und 2 Stunden Vorhersage.
+  const WMS = "https://maps.dwd.de/geoserver/dwd/wms";
+  const RLAYER = "dwd:Niederschlagsradar";
+  const RBOUNDS = [[45.6, 1.5], [56.3, 18.6]]; // Gebiet, das das Radar abdeckt (Süd-West, Nord-Ost)
+  const STEP = 5 * 60000, PAST = 12, AHEAD = 24; // 1 Stunde zurück, 2 Stunden voraus
+  const RAIN_MMH = 0.1;                         // ab 0,1 mm pro Stunde zählt es als Regen
+  // Farben wie in der DWD-Legende (mm pro Stunde)
+  const RCOL = [[0.1, "#33ffff"], [0.2, "#1accaa"], [0.4, "#019934"], [1, "#66bb22"], [2, "#99cc00"], [3, "#cccc00"],
+    [5, "#ffff00"], [7.5, "#ffcc00"], [10, "#ff9900"], [15, "#ff6600"], [30, "#ff0000"], [45, "#e8004f"], [75, "#cc0099"], [100, "#6600cc"], [150, "#0000ff"]];
+  const rcol = mmh => { let c = "var(--line)"; for (const [v, col] of RCOL) if (mmh >= v) c = col; return c; };
+  const iso = t => new Date(t).toISOString().slice(0, 19) + ".000Z";
+  const hhmm = t => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const inRadar = c => c.lat > RBOUNDS[0][0] && c.lat < RBOUNDS[1][0] && c.lon > RBOUNDS[0][1] && c.lon < RBOUNDS[1][1];
+  const intensity = mmh => mmh < 1 ? "leichter Regen" : mmh < 4 ? "mäßiger Regen" : mmh < 10 ? "kräftiger Regen" : "Starkregen";
+
+  // Regenwerte für einen Ort: eine einzige Abfrage für alle Zeitpunkte
+  async function radarSeries(c) {
+    const now = Date.now(), from = Math.floor(now / STEP) * STEP - (PAST + 3) * STEP, to = from + (PAST + AHEAD + 6) * STEP;
+    const d = 0.004;
+    const p = new URLSearchParams({
+      service: "WMS", version: "1.1.1", request: "GetFeatureInfo", layers: RLAYER, query_layers: RLAYER,
+      info_format: "application/json", feature_count: 60, srs: "EPSG:4326",
+      bbox: [c.lon - d, c.lat - d, c.lon + d, c.lat + d].join(","), width: 3, height: 3, x: 1, y: 1,
+      time: iso(from) + "/" + iso(to)
+    });
+    const j = await getJSON(WMS + "?" + p);
+    const f = (j.features || []).map(x => x.properties).filter(x => x && x.TIME);
+    if (!f.length) return null;
+    const ref = Math.max(...f.map(x => Date.parse(x.REFERENCE_TIME || x.TIME)));
+    const pts = f.map(x => ({ t: Date.parse(x.TIME), mmh: x.RV_ANALYSIS <= -900 ? null : Math.max(0, x.RV_ANALYSIS * 12) }))
+      .filter(x => x.t >= ref - PAST * STEP && x.t <= ref + AHEAD * STEP).sort((a, b) => a.t - b.t);
+    if (pts.every(x => x.mmh == null)) return { ref, pts: [], nodata: true };
+    return { ref, pts };
+  }
+
+  // Ein Satz: regnet es, und wann ändert sich das?
+  function nowcastText(s) {
+    const minutes = t => Math.max(5, Math.round((t - Date.now()) / STEP) * 5);
+    const cur = s.pts.filter(x => x.t <= s.ref && x.mmh != null).pop();
+    const fc = s.pts.filter(x => x.t > s.ref && x.mmh != null);
+    if (!cur) return { wet: false, text: "Keine Radardaten für diesen Ort." };
+    if (cur.mmh >= RAIN_MMH) {
+      const stop = fc.findIndex((x, i) => x.mmh < RAIN_MMH && (!fc[i + 1] || fc[i + 1].mmh < RAIN_MMH));
+      const max = Math.max(cur.mmh, ...fc.slice(0, stop < 0 ? fc.length : stop).map(x => x.mmh));
+      return { wet: true, text: `Es regnet gerade (<b>${intensity(cur.mmh)}</b>). ` +
+        (stop < 0 ? "Laut Radar regnet es mindestens die nächsten 2 Stunden weiter." : `Laut Radar hört es in etwa <b>${minutes(fc[stop].t)} Minuten</b> auf.`) +
+        (max >= 4 ? ` Zwischendurch bis zu ${intensity(max)}.` : "") };
+    }
+    const start = fc.findIndex(x => x.mmh >= RAIN_MMH);
+    if (start < 0) return { wet: false, text: "Gerade trocken – und laut Radar bleibt es die <b>nächsten 2 Stunden trocken</b>." };
+    const max = Math.max(...fc.slice(start, start + 6).map(x => x.mmh));
+    return { wet: true, text: `Gerade trocken. In etwa <b>${minutes(fc[start].t)} Minuten</b> beginnt ${intensity(max)}.` };
+  }
+
+  let rseries = null, rcity = null;
+  async function updateNowcast(c) {
+    const box = $("nowcast");
+    if (!inRadar(c)) { rseries = null; rcity = c; box.hidden = true; renderRadarPoint(); return; }
+    try {
+      const s = await radarSeries(c);
+      if (c !== cities[cur]) return;
+      rseries = s; rcity = c;
+    } catch (e) { rseries = null; rcity = c; }
+    if (rseries && !rseries.nodata) {
+      const n = nowcastText(rseries);
+      box.innerHTML = `<span class="dot"></span><span>${n.text}</span>`;
+      box.classList.toggle("wet", n.wet);
+      box.hidden = false;
+    } else box.hidden = true;
+    renderRadarPoint();
+    if (radar.map) radar.load();
+  }
+
+  function renderRadarPoint() {
+    const c = rcity || cities[cur];
+    $("rnowTitle").textContent = "Regen in " + c.name;
+    if (!inRadar(c) || !rseries || rseries.nodata) {
+      $("rnowText").innerHTML = inRadar(c) && rseries ? "Für diesen Ort gibt es gerade keine Radardaten." :
+        `Das Regenradar des DWD gibt es nur für Deutschland und die Grenzgebiete – <b>${esc(c.name)}</b> liegt außerhalb. Die Karte zeigt trotzdem das Radar über Deutschland.`;
+      $("rbars").innerHTML = "";
+      $("rbars").hidden = true;
+      return;
+    }
+    $("rbars").hidden = false;
+    $("rnowText").innerHTML = nowcastText(rseries).text;
+    const pts = rseries.pts, max = Math.max(2, ...pts.map(x => x.mmh || 0));
+    $("rbars").innerHTML = pts.map(x => {
+      const near = Math.abs(x.t - rseries.ref) <= 2 * STEP;
+      const lab = x.t === rseries.ref ? "<b>jetzt</b>" : !near && new Date(x.t).getMinutes() % 30 === 0 ? `<b>${hhmm(x.t)}</b>` : "";
+      const h = x.mmh ? Math.max(4, Math.sqrt(x.mmh / max) * 100) : 0;
+      return `<i class="${x.t > rseries.ref ? "fc" : ""}${x.t === rseries.ref ? " nw" : ""}" style="height:${h}%;background:${x.mmh ? rcol(x.mmh) : "var(--line)"}" title="${hhmm(x.t)}: ${x.mmh == null ? "keine Daten" : num(x.mmh) + " mm/h"}${x.t > rseries.ref ? " (Vorhersage)" : ""}">${lab}</i>`;
+    }).join("");
+  }
+
+  // Karte mit Leaflet (wird erst geladen, wenn man den Radar-Bereich öffnet)
+  let leafletP = null;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (!leafletP) leafletP = new Promise((res, rej) => {
+      const css = document.createElement("link");
+      css.rel = "stylesheet"; css.href = "vendor/leaflet/leaflet.css";
+      document.head.appendChild(css);
+      const js = document.createElement("script");
+      js.src = "vendor/leaflet/leaflet.js"; js.onload = res; js.onerror = rej;
+      document.head.appendChild(js);
+    });
+    return leafletP;
+  }
+
+  const radar = {
+    map: null, frames: [], idx: 0, timer: null, marker: null, ref: 0, loadedAt: 0,
+    async show() {
+      try { await loadLeaflet(); } catch (e) { $("radarTime").textContent = "Die Karte konnte nicht geladen werden."; return; }
+      if (!this.map) this.init();
+      this.map.invalidateSize();
+      this.place();
+      if (Date.now() - this.loadedAt > 5 * 60000) this.load();
+    },
+    init() {
+      this.map = L.map("map", { zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 11 });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 11, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Radar © <a href="https://www.dwd.de/">DWD</a>'
+      }).addTo(this.map);
+      this.map.fitBounds([[47.2, 5.8], [55.1, 15.1]]);
+      $("rslider").addEventListener("input", e => { this.stop(); this.go(+e.target.value); });
+      $("rplay").addEventListener("click", () => this.timer ? this.stop() : this.play());
+    },
+    place() {
+      const c = cities[cur];
+      if (this.marker) this.marker.remove();
+      this.marker = L.circleMarker([c.lat, c.lon], { radius: 7, color: "#fff", weight: 3, fillColor: "#e8590c", fillOpacity: 1 }).addTo(this.map).bindTooltip(c.name);
+      if (inRadar(c)) this.map.setView([c.lat, c.lon], Math.max(this.map.getZoom(), 7));
+      else this.map.fitBounds([[47.2, 5.8], [55.1, 15.1]]);
+    },
+    async load() {
+      // Zeitpunkt der letzten Messung: aus der Ortsabfrage, sonst Mitte Deutschlands
+      let ref = rseries && rseries.ref;
+      if (!ref) { try { ref = (await radarSeries({ lat: 51, lon: 10 }))?.ref; } catch (e) {} }
+      if (!ref) { $("radarTime").textContent = "Radar gerade nicht erreichbar."; return; }
+      if (ref === this.ref && this.frames.length) return;
+      this.ref = ref; this.loadedAt = Date.now();
+      this.frames.forEach(f => f.layer.remove());
+      const sw = L.CRS.EPSG3857.project(L.latLng(RBOUNDS[0])), ne = L.CRS.EPSG3857.project(L.latLng(RBOUNDS[1]));
+      const w = 900, h = Math.round(w * (ne.y - sw.y) / (ne.x - sw.x));
+      this.frames = [];
+      for (let k = -PAST; k <= AHEAD; k++) {
+        const t = ref + k * STEP;
+        const url = WMS + "?" + new URLSearchParams({
+          service: "WMS", version: "1.1.1", request: "GetMap", layers: RLAYER, styles: "", format: "image/png", transparent: "true",
+          srs: "EPSG:3857", bbox: [sw.x, sw.y, ne.x, ne.y].join(","), width: w, height: h, time: iso(t)
+        });
+        const layer = L.imageOverlay(url, RBOUNDS, { opacity: 0, interactive: false, className: "rframe" }).addTo(this.map);
+        this.frames.push({ t, layer });
+      }
+      $("rslider").max = this.frames.length - 1;
+      $("radarTime").textContent = "Letzte Messung: " + hhmm(ref) + " Uhr";
+      this.go(PAST);
+    },
+    go(i) {
+      if (!this.frames.length) return;
+      this.frames[this.idx]?.layer.setOpacity(0);
+      this.idx = i;
+      const f = this.frames[i];
+      f.layer.setOpacity(.8);
+      $("rslider").value = i;
+      const diff = Math.round((f.t - this.ref) / 60000);
+      $("rlabel").textContent = hhmm(f.t) + " Uhr · " + (diff === 0 ? "jetzt" : diff < 0 ? `vor ${-diff} Min.` : `in ${diff} Min.`);
+      $("rlabel").classList.toggle("fc", diff > 0);
+    },
+    play() {
+      if (!this.frames.length) return;
+      $("rplay").textContent = "❚❚"; $("rplay").setAttribute("aria-label", "Anhalten");
+      const tick = () => {
+        const next = this.idx >= this.frames.length - 1 ? 0 : this.idx + 1;
+        this.go(next);
+        this.timer = setTimeout(tick, next === this.frames.length - 1 ? 1500 : 350);
+      };
+      tick();
+    },
+    stop() {
+      clearTimeout(this.timer); this.timer = null;
+      $("rplay").textContent = "▶"; $("rplay").setAttribute("aria-label", "Abspielen");
+    }
+  };
+
+  // ---------- Info: Liste der Modelle ----------
+  function renderInfo() {
+    $("mlist").innerHTML = MODELS.map((m, i) =>
+      `<div><b>${esc(m.name)}</b>${data && data.weights[i] > 1 ? ` <em class="w">×${num(data.weights[i])}</em>` : ""}<small>${esc(m.org)}</small>` +
+      `<p>${esc(m.about)}</p><button type="button" class="more" data-open="${i}">Vorhersage ansehen ›</button></div>`).join("");
+  }
+  $("mlist").addEventListener("click", e => { const o = e.target.closest("[data-open]"); if (o && data) openModel(+o.dataset.open); });
+
+  // ---------- Menüpunkte ----------
+  const VIEWS = ["jetzt", "verlauf", "tage", "radar", "info"];
+  let view = "";
+  function route() {
+    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "jetzt";
+    if (v === view) return;
+    const first = !view;
+    view = v;
+    document.querySelectorAll(".view").forEach(s => { s.hidden = s.dataset.view !== v; });
+    document.querySelectorAll("#nav a").forEach(a => a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    if (v !== "radar") radar.stop();
+    if (v === "radar") radar.show();
+    if (v === "verlauf") drawChart();
+    if (!first) window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+  setInterval(() => { if (view === "radar" && radar.map && Date.now() - radar.loadedAt > 5 * 60000) updateNowcast(cities[cur]); }, 60000);
 
   // ---------- Bedienung ----------
   $("cities").addEventListener("click", e => {
@@ -694,5 +908,6 @@ app: {
     if (!document.hidden && Date.now() - lastLoad > 10 * 60 * 1000) refresh();
   });
 
+  route();
   refresh();
 }
