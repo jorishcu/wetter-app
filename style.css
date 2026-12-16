@@ -76,6 +76,21 @@ footer { color: var(--soft); font-size: calc(14px * var(--fs)); margin: 24px 0 3
 }
 @keyframes drift { to { transform: translateX(40px); } }
 .drift { animation: drift 9s ease-in-out infinite alternate; }
+.drift.slow { animation-duration: 16s; animation-direction: alternate-reverse; }
+.sk-rays { transform-box: fill-box; transform-origin: center; animation: sk-spin 80s linear infinite; }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
+.sk-tw { animation: sk-tw 3.5s ease-in-out infinite; }
+@keyframes sk-tw { 50% { opacity: .25; } }
+.sk-birds { animation: sk-birds 14s ease-in-out infinite alternate; }
+@keyframes sk-birds { from { transform: translate(-30px, 6px); } to { transform: translate(60px, -10px); } }
+.sk-smoke { animation: sk-smoke 4s ease-out infinite; transform-box: fill-box; transform-origin: bottom; }
+@keyframes sk-smoke { from { transform: translateY(6px) scale(.7); opacity: 0; } 30% { opacity: 1; } to { transform: translate(10px, -18px) scale(1.25); opacity: 0; } }
+.sk-rain { animation: sk-rain .55s linear infinite; }
+@keyframes sk-rain { from { transform: translate(0, 0); } to { transform: translate(-24px, 96px); } }
+.sk-snow { animation: sk-snow 7s linear infinite; }
+@keyframes sk-snow { from { transform: translate(0, 0); } to { transform: translate(-10px, 120px); } }
+.sk-flash, .sk-bolt { opacity: 0; animation: sk-flash 6s linear infinite; }
+@keyframes sk-flash { 0%, 88%, 92%, 96%, 100% { opacity: 0; } 89%, 94% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
 /* ---------- Modellvergleich ---------- */
