@@ -24,6 +24,7 @@ Eine Wetter-App für den Browser, die **sechs Wettermodelle vergleicht** und dar
 | `index.html` | Aufbau der Seite                                 |
 | `style.css`  | Aussehen (Farben, Schriften, Abstände)           |
 | `app.js`     | Logik: Wetter laden, Suche, Zeichnungen, Radar   |
+| `sky.js`     | Ruhiger, animierter Himmel (WebGL-Shader) hinter der Startseite |
 | `vendor/leaflet/` | Kartenbibliothek [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-Lizenz) |
 
 ## Online stellen
@@ -33,6 +34,10 @@ Die Seite wird über **GitHub Pages** veröffentlicht: *Settings → Pages → B
 ## Als App installieren
 
 Die Seite lässt sich wie eine App auf den Startbildschirm legen (iPhone: Safari → Teilen → „Zum Home-Bildschirm“; Android: Chrome → Menü → „App installieren“). Das Symbol liegt in `icons/`, Name und Farben stehen in `manifest.webmanifest`. `sw.js` lädt immer zuerst aus dem Internet und zeigt nur ohne Verbindung die zuletzt gespeicherte Seite.
+
+## Design
+
+Der Stil „Ruhig“ (Standard) ist in Figma entworfen: Datei „Wetter-App – Minimal-Design“ mit den Himmel-Stimmungen (Klar, Dämmerung, Bewölkt, Regen, Schnee, Gewitter, Nacht) und der Startseite für Tag und Nacht. Der Himmel ist ein WebGL-Shader in `sky.js`, der die Farben aus Figma nutzt: weiche Lichtflecken treiben langsam, dazu je nach Wetter Sterne, feiner Regen, Schnee oder Wetterleuchten. In den Einstellungen unter Design → Stil bringt „Verspielt“ das gezeichnete Wetterbild zurück; „Bewegung: Aus“ hält den Himmel an.
 
 ## Bedienung
 

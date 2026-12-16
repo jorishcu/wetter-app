@@ -488,10 +488,30 @@ app: {
       `</div>`).join("");
   }
 
+  // Ruhiger Himmel (Shader) hinter dem oberen Teil der Startseite
+  function placeSky(h, night) {
+    const root = document.documentElement, cv = $("skyfx");
+    if (!window.Sky || root.dataset.look !== "ruhig") { delete root.dataset.sky; return; }
+    const i = data.hours.indexOf(h), nb = [data.hours[i - 1], data.hours[i + 1]].filter(Boolean);
+    const dusk = nb.some(x => x.night !== h.night);
+    const s = window.Sky.set(cv, h.k, night, dusk);
+    root.style.setProperty("--sky-ink", s.ink);
+    root.dataset.sky = s.dark ? "dark" : "light";
+  }
+  function sizeSky() {
+    const hero = document.querySelector(".hero"), cv = $("skyfx");
+    if (!hero || !cv || hero.offsetParent === null) return;
+    cv.style.height = Math.round(hero.getBoundingClientRect().bottom + window.scrollY + 200) + "px";
+    if (window.Sky) window.Sky.refresh();
+  }
+  window.addEventListener("resize", sizeSky);
+  if (document.fonts) document.fonts.ready.then(sizeSky);
+
   function renderNow() {
     const { now, hours, start, days } = data, h = hours[start] || hours.find(Boolean), d0 = days[0];
     const night = now.is_day === 0 || (now.is_day == null && h.night);
     $("sky").innerHTML = scene(h.k, night);
+    placeSky(h, night);
     $("city").innerHTML = (city.gps ? `<svg class="pin" viewBox="0 0 24 24" aria-label="Dein Standort"><path d="M12 22s7-7.3 7-12.5A7 7 0 0 0 5 9.5C5 14.7 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.5"/></svg>` : "") + esc(city.name);
     $("temp").textContent = r(h.temp) + "°";
     $("cond").textContent = label(h.code, !night) + (now.apparent_temperature != null ? " · gefühlt " + r(now.apparent_temperature) + "°" : "");
@@ -517,6 +537,7 @@ app: {
         `<small>${mm >= 0.1 ? "etwa " + num(mm) + " mm" : "trocken"}</small>` +
         `<span class="rx">${sunH != null ? `<span>${SUN}${num(sunH, 0)} Std.</span>` : ""}${d.wind != null ? `<span>${WIND}${r(d.wind)} km/h</span>` : ""}</span>${d.uv != null ? `<span class="ruv">${uvBadge(d.uv, true)}</span>` : ""}</button>`;
     }).join("");
+    sizeSky();
   }
 
   function renderHours() {
@@ -1358,6 +1379,7 @@ app: {
     ["#e8590c", "Orange"], ["#d33a2c", "Rot"], ["#5f6b7a", "Grau"]];
   // [Schlüssel, Überschrift, Auswahl] – halbe Breite, je zwei nebeneinander
   const DHALF = [
+    ["look", "Stil", [["ruhig", "Ruhig"], ["bunt", "Verspielt"]]],
     ["theme", "Hell oder dunkel", [["auto", "Auto"], ["light", "Hell"], ["dark", "Dunkel"]]],
     ["cards", "Kästen", [["solid", "Deckend"], ["glass", "Durchsichtig"]]],
     ["r", "Ecken", [[0, "Eckig"], [1, "Rund"]]],
@@ -1381,7 +1403,7 @@ app: {
     design = window.applyDesign(Object.assign(design, patch));
     save("wetter-design", design);
     renderDesign();
-    if (data) { drawChart(); renderHome(); }
+    if (data) { renderNow(); drawChart(); renderHome(); }
     if (radar.map) radar.map.invalidateSize();
   }
   $("dz").addEventListener("click", e => {
@@ -1493,12 +1515,13 @@ app: {
     if (v === view) return;
     const first = !view, dir = first ? 0 : Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view));
     view = v;
+    document.documentElement.dataset.view = v;
     document.querySelectorAll(".view").forEach(s => { s.hidden = s.dataset.view !== v; });
     document.querySelectorAll("#nav a").forEach(a => a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     if (v !== "radar") radar.stop();
     if (v === "radar") radar.show();
     if (v === "verlauf") drawChart();
-    if (v === "jetzt") renderHome();
+    if (v === "jetzt") { renderHome(); sizeSky(); }
     if (v === "check") loadCheck(cities[cur]);
     if (!first) window.scrollTo(0, 0);
     const el = $("view-" + v);
