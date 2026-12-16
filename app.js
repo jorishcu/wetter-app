@@ -76,7 +76,7 @@ app: {
 
   // Schutz gegen halb aktualisierte Seiten: Hat der Browser noch eine alte index.html im
   // Zwischenspeicher, fehlen Teile der Seite. Dann alle Dateien frisch holen und neu laden.
-  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "leadBox"].some(id => !$(id))) {
+  if (["tabs", "spanBox", "report", "dlg", "nav", "map", "leadBox", "periodBox"].some(id => !$(id))) {
     let tried = false;
     try { tried = sessionStorage.getItem("wetter-neu-geladen"); sessionStorage.setItem("wetter-neu-geladen", "1"); } catch (e) {}
     if (!tried) Promise.all([location.href, "style.css", "app.js"].map(u => fetch(u, { cache: "reload" }).catch(() => {})))
@@ -798,40 +798,49 @@ app: {
   $("mlist").addEventListener("click", e => { const o = e.target.closest("[data-open]"); if (o && data) openModel(+o.dataset.open); });
 
   // ---------- Check: Wie genau waren die Modelle? ----------
-  // Alte Vorhersagen (Open-Meteo "Previous Runs") gegen Messungen der DWD-Stationen (Bright Sky)
+  // 1. Nächste Wetterstation finden und nur deren Messwerte nehmen (Bright Sky / DWD)
+  // 2. Alte Vorhersagen genau für die Koordinaten dieser Station holen (Open-Meteo "Previous Runs")
+  // 3. Für den gewählten Zeitraum (ganze, abgeschlossene Tage) vergleichen
   const PREV = "https://previous-runs-api.open-meteo.com/v1/forecast";
   const OBS = "https://api.brightsky.dev/weather";
-  const LEADS = [1, 2, 3, 5, 7], VDAYS = 30, RAIN_DAY_V = 0.5;
-  let vlead = load("wetter-vorlauf", 1);
+  const LEADS = [1, 2, 3, 5, 7], PERIODS = [1, 3, 7, 14, 30], VDAYS = 30, RAIN_DAY_V = 0.5;
+  let vlead = load("wetter-vorlauf", 1), vperiod = load("wetter-zeitraum", 7);
   if (!LEADS.includes(vlead)) vlead = 1;
+  if (!PERIODS.includes(vperiod)) vperiod = 7;
   let vres = null, vkey = "", vbusy = 0;
 
   const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const dm = k => { const [, m, d] = k.split("-"); return +d + "." + +m + "."; };
+  const leadText = L => L === 1 ? "1 Tag" : L + " Tage";
 
   async function loadCheck(c) {
     const key = c.lat + "," + c.lon;
     if (vres && vkey === key && Date.now() - vres.at < 3600e3) return renderCheck();
     const ticket = ++vbusy;
-    $("vintro").textContent = "Lädt die alten Vorhersagen und die Messwerte …";
-    const end = new Date(), start = new Date(); start.setDate(start.getDate() - VDAYS);
-    const vars = LEADS.flatMap(l => [`temperature_2m_previous_day${l}`, `precipitation_previous_day${l}`]);
+    $("vintro").textContent = "Sucht die nächste Wetterstation …";
+    clearCheck();
+    const end = new Date(), start = new Date(); start.setDate(start.getDate() - VDAYS - 1);
     try {
-      const [prev, obs] = await Promise.all([
-        getJSON(PREV + "?" + new URLSearchParams({
-          latitude: c.lat, longitude: c.lon, timezone: "auto", past_days: VDAYS, forecast_days: 1,
-          models: MODELS.map(m => m.id).join(","), hourly: vars.join(",")
-        })),
-        fetch(OBS + "?" + new URLSearchParams({ lat: c.lat, lon: c.lon, date: ymd(start), last_date: ymd(end), max_dist: 30000 }))
-          .then(r => r.status === 404 ? null : r.ok ? r.json() : Promise.reject(new Error("obs " + r.status)))
-      ]);
+      // 1. Messwerte und Station
+      const res = await fetch(OBS + "?" + new URLSearchParams({ lat: c.lat, lon: c.lon, date: ymd(start), last_date: ymd(end), max_dist: 30000 }));
+      if (!res.ok && res.status !== 404) throw new Error("obs " + res.status);
+      const obs = res.ok ? await res.json() : null;
       if (ticket !== vbusy) return;
-      if (!obs || !(obs.weather || []).length) {
+      const st = obs && pickStation(obs);
+      if (!st) {
         vres = null;
         $("vintro").innerHTML = `Für <b>${esc(c.name)}</b> gibt es keine Wetterstation mit Messwerten in der Nähe (bis 30 km). Ohne Messwerte kann die App die Vorhersagen nicht überprüfen.`;
-        clearCheck();
         return;
       }
-      vres = verifyStats(prev, obs, c);
+      // 2. Alte Vorhersagen für genau diese Station
+      $("vintro").innerHTML = `Station <b>${esc(st.name)}</b> gefunden. Lädt die alten Vorhersagen für genau diesen Ort …`;
+      const vars = LEADS.flatMap(l => [`temperature_2m_previous_day${l}`, `precipitation_previous_day${l}`]);
+      const q = { latitude: st.lat, longitude: st.lon, timezone: "auto", past_days: VDAYS + 1, forecast_days: 1,
+        models: MODELS.map(m => m.id).join(","), hourly: vars.join(",") };
+      if (typeof st.height === "number") q.elevation = st.height; // Temperatur auf die Höhe der Station umrechnen
+      const prev = await getJSON(PREV + "?" + new URLSearchParams(q));
+      if (ticket !== vbusy) return;
+      vres = verifyRows(prev, st, c);
       vkey = key;
       renderCheck();
     } catch (e) {
@@ -839,75 +848,95 @@ app: {
       $("vintro").textContent = e.message === "limit"
         ? "Open-Meteo hat für heute zu viele Anfragen von deiner Internetadresse bekommen. Morgen geht es wieder."
         : "Die Daten für den Check konnten gerade nicht geladen werden. Versuch es später noch mal.";
-      clearCheck();
     }
   }
   function clearCheck() { ["vtemp", "vrain"].forEach(id => $(id).innerHTML = ""); $("vlead").innerHTML = ""; $("vseries").innerHTML = ""; }
 
-  function verifyStats(prev, obs, c) {
+  // Die Station, von der die meisten Messwerte stammen – und nur deren Werte
+  function pickStation(obs) {
+    const src = new Map((obs.sources || []).map(s => [s.id, s]));
+    const stId = s => s && (s.dwd_station_id || s.wmo_station_id || s.id);
+    const count = new Map();
+    (obs.weather || []).forEach(w => { const id = stId(src.get(w.source_id)); if (id) count.set(id, (count.get(id) || 0) + 1); });
+    if (!count.size) return null;
+    const best = [...count].sort((a, b) => b[1] - a[1])[0][0];
+    const s = [...src.values()].filter(x => stId(x) === best).sort((a, b) => (a.observation_type === "historical" ? -1 : 1))[0];
+    const weather = obs.weather.filter(w => stId(src.get(w.source_id)) === best);
+    return { name: s.station_name, lat: s.lat, lon: s.lon, height: s.height, dist: s.distance, weather };
+  }
+
+  // Je Stunde: Messung, Vorhersage jedes Modells und gemeinsame Vorhersage – für jede Vorlaufzeit
+  function verifyRows(prev, st, c) {
     const H = prev.hourly, off = (prev.utc_offset_seconds || 0) * 1000;
     const localKey = t => new Date(t + off).toISOString().slice(0, 13); // "2026-12-16T09" in Ortszeit
-    const nowKey = localKey(Date.now());
-    // Messwerte nach Stunde
     const om = new Map();
-    obs.weather.forEach(w => om.set(localKey(Date.parse(w.timestamp)), { t: w.temperature, p: w.precipitation }));
-    const st = (obs.sources || []).find(s => s.id === obs.weather[0].source_id) || (obs.sources || [])[0] || {};
+    st.weather.forEach(w => om.set(localKey(Date.parse(w.timestamp)), { t: w.temperature, p: w.precipitation }));
     const W = MODELS.map(m => m.eu && !inEurope(c) ? 1 : m.weight);
-    const idx = H.time.map((t, i) => [t.slice(0, 13), i]).filter(([k]) => k < nowKey && om.has(k));
-
-    const out = {};
+    const today = localKey(Date.now()).slice(0, 10);
+    const idx = H.time.map((t, i) => [t.slice(0, 13), i]).filter(([k]) => k.slice(0, 10) < today && om.has(k)); // nur abgeschlossene Tage
+    const rows = {};
     LEADS.forEach(L => {
       const T = MODELS.map(m => series(H, `temperature_2m_previous_day${L}`, m));
       const P = MODELS.map(m => series(H, `precipitation_previous_day${L}`, m));
-      // je Stunde: Werte der Modelle plus gemeinsame Vorhersage (gewichteter Median)
-      const rows = idx.map(([k, i]) => {
+      rows[L] = idx.map(([k, i]) => {
         const t = T.map(s => s[i]), p = P.map(s => s[i]);
         const okT = t.map((v, mi) => [v, W[mi]]).filter(x => x[0] != null);
         const okP = p.map((v, mi) => [v, W[mi]]).filter(x => x[0] != null);
-        return { k, o: om.get(k), t, p,
+        return { k, d: k.slice(0, 10), o: om.get(k), t, p,
           ct: okT.length >= 2 ? wmedian(okT.map(x => x[0]), okT.map(x => x[1])) : null,
           cp: okP.length >= 2 ? wmedian(okP.map(x => x[0]), okP.map(x => x[1])) : null };
       });
-      const who = [...MODELS.map((m, mi) => ({ name: m.name, org: m.org, ft: r => r.t[mi], fp: r => r.p[mi] })),
-        { name: "Gemeinsam", org: "diese App", cons: true, ft: r => r.ct, fp: r => r.cp }];
-      out[L] = who.map(w => {
-        let n = 0, ae = 0, bias = 0;
-        const days = new Map();
-        rows.forEach(r => {
-          const f = w.ft(r);
-          if (f != null && r.o.t != null) { n++; ae += Math.abs(f - r.o.t); bias += f - r.o.t; }
-          const fp = w.fp(r);
-          if (fp != null && r.o.p != null) {
-            const d = r.k.slice(0, 10), x = days.get(d) || { f: 0, o: 0, h: 0 };
-            x.f += fp; x.o += r.o.p; x.h++; days.set(d, x);
-          }
-        });
-        let hit = 0, miss = 0, fa = 0, ok = 0, nd = 0;
-        days.forEach(x => {
-          if (x.h < 20) return; // nur fast vollständige Tage
-          nd++;
-          const fr = x.f >= RAIN_DAY_V, orr = x.o >= RAIN_DAY_V;
-          if (fr === orr) ok++;
-          if (fr && orr) hit++; else if (!fr && orr) miss++; else if (fr && !orr) fa++;
-        });
-        return { name: w.name, org: w.org, cons: !!w.cons, n, mae: n ? ae / n : null, bias: n ? bias / n : null,
-          days: nd, acc: nd ? ok / nd : null, ok, hit, miss, fa };
-      });
-      out[L].rows = rows;
     });
-    const firstDay = idx.length ? idx[0][0].slice(0, 10) : "";
-    return { at: Date.now(), out, station: st.station_name || "DWD-Station", dist: st.distance, firstDay, hours: idx.length };
+    const days = [...new Set(idx.map(([k]) => k.slice(0, 10)))].sort();
+    return { at: Date.now(), rows, days, station: st };
+  }
+
+  // Fehler und Trefferquote für eine Vorlaufzeit im gewählten Zeitraum
+  function statsFor(L, period) {
+    const days = vres.days.slice(-period), first = days[0];
+    const rows = vres.rows[L].filter(r => r.d >= first);
+    const who = [...MODELS.map((m, mi) => ({ name: m.name, ft: r => r.t[mi], fp: r => r.p[mi] })),
+      { name: "Gemeinsam", cons: true, ft: r => r.ct, fp: r => r.cp }];
+    const list = who.map(w => {
+      let n = 0, ae = 0, bias = 0;
+      const dsum = new Map();
+      rows.forEach(r => {
+        const f = w.ft(r);
+        if (f != null && r.o.t != null) { n++; ae += Math.abs(f - r.o.t); bias += f - r.o.t; }
+        const fp = w.fp(r);
+        if (fp != null && r.o.p != null) {
+          const x = dsum.get(r.d) || { f: 0, o: 0, h: 0 };
+          x.f += fp; x.o += r.o.p; x.h++; dsum.set(r.d, x);
+        }
+      });
+      let ok = 0, miss = 0, fa = 0, nd = 0;
+      dsum.forEach(x => {
+        if (x.h < 20) return; // nur fast vollständige Tage
+        nd++;
+        const fr = x.f >= RAIN_DAY_V, orr = x.o >= RAIN_DAY_V;
+        if (fr === orr) ok++; else if (orr) miss++; else fa++;
+      });
+      return { name: w.name, cons: !!w.cons, n, mae: n ? ae / n : null, bias: n ? bias / n : null, days: nd, acc: nd ? ok / nd : null, ok, miss, fa };
+    });
+    return { list, rows, days };
   }
 
   function renderCheck() {
     document.querySelectorAll("#leadBox button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.lead === vlead));
+    document.querySelectorAll("#periodBox button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.period === vperiod));
     if (!vres) return;
-    const list = vres.out[vlead], c = cities[cur];
-    const valid = list.filter(x => x.mae != null && x.n >= 48); // mindestens 2 Tage Daten
-    if (!valid.length || vres.hours < 48) { $("vintro").innerHTML = `Für <b>${esc(c.name)}</b> passen alte Vorhersagen und Messwerte gerade nicht genug zusammen, um die Modelle fair zu vergleichen.`; clearCheck(); return; }
-    const days = Math.round(vres.hours / 24);
-    $("vintro").innerHTML = `Was die Modelle <b>${vlead === 1 ? "1 Tag" : vlead + " Tage"} vorher</b> für ${esc(c.name)} vorhergesagt haben – verglichen mit dem, was die Station <b>${esc(vres.station)}</b>` +
-      (vres.dist != null ? ` (${num(vres.dist / 1000, 0)} km entfernt)` : "") + ` wirklich gemessen hat. Zeitraum: die letzten ${days} Tage.`;
+    const c = cities[cur], st = vres.station;
+    const { list, days } = statsFor(vlead, vperiod);
+    const minHours = Math.min(48, vperiod * 20);
+    const valid = list.filter(x => x.mae != null && x.n >= minHours);
+    if (!valid.length || !days.length) {
+      $("vintro").innerHTML = `Für <b>${esc(c.name)}</b> passen alte Vorhersagen und Messwerte in diesem Zeitraum nicht genug zusammen, um die Modelle fair zu vergleichen.`;
+      clearCheck(); return;
+    }
+    const range = days.length === 1 ? dm(days[0]) : `${dm(days[0])} bis ${dm(days[days.length - 1])}`;
+    $("vintro").innerHTML = `Was die Modelle <b>${leadText(vlead)} vorher</b> vorhergesagt haben – verglichen mit dem, was die Station <b>${esc(st.name)}</b>` +
+      (st.dist != null ? ` (${num(st.dist / 1000, 0)} km von ${esc(c.name)})` : "") + ` wirklich gemessen hat (Zeitraum: ${range}). Die Vorhersagen gelten genau für den Ort der Station.` +
+      (vperiod <= 3 ? ` <span class="pr">Bei so wenigen Tagen spielt auch Glück eine Rolle.</span>` : "");
 
     // Temperatur-Rangliste
     const t = valid.slice().sort((a, b) => a.mae - b.mae), tmax = Math.max(...t.map(x => x.mae));
@@ -920,24 +949,25 @@ app: {
     }).join("");
 
     // Regen-Rangliste
-    const rr = list.filter(x => x.acc != null && x.days >= 5).sort((a, b) => b.acc - a.acc || a.miss - b.miss);
+    const rr = list.filter(x => x.acc != null && x.days >= Math.min(5, days.length)).sort((a, b) => b.acc - a.acc || a.miss - b.miss);
     const bestR = rr.find(x => !x.cons);
     $("vrain").innerHTML = rr.length ? rr.map(x =>
       `<div class="r${x === bestR ? " best" : ""}${x.cons ? " cons" : ""}"><b>${esc(x.name)}</b>` +
       `<span class="bar"><i style="width:${(x.acc * 100).toFixed(1)}%"></i></span><span class="v">${r(x.acc * 100)}&nbsp;%</span>` +
-      `<small>${x === bestR ? "<em>am genauesten</em> · " : ""}${x.ok} von ${x.days} Tagen richtig · ${x.miss}× Regen verpasst · ${x.fa}× Fehlalarm</small></div>`).join("")
+      `<small>${x === bestR ? "<em>am genauesten</em> · " : ""}${x.ok} von ${x.days} ${x.days === 1 ? "Tag" : "Tagen"} richtig · ${x.miss}× Regen verpasst · ${x.fa}× Fehlalarm</small></div>`).join("")
       : `<p class="empty">Keine vollständigen Regendaten.</p>`;
 
     drawLead();
     drawSeries();
   }
 
-  // Fehler nach Vorlaufzeit: eine Linie pro Modell
+  // Fehler nach Vorlaufzeit (im gewählten Zeitraum): eine Linie pro Modell
   function drawLead() {
     const svg = $("vlead");
     if (!vres || !svg.clientWidth) return;
     const W = svg.clientWidth, Hh = 240, pad = { l: 40, r: 70, t: 14, b: 30 };
-    const who = vres.out[LEADS[0]].map((x, i) => ({ name: x.name, cons: x.cons, v: LEADS.map(L => vres.out[L][i].mae) }));
+    const per = LEADS.map(L => statsFor(L, vperiod).list);
+    const who = per[0].map((x, i) => ({ name: x.name, cons: x.cons, v: per.map(l => l[i].n >= Math.min(48, vperiod * 20) ? l[i].mae : null) }));
     const all = who.flatMap(w => w.v).filter(v => v != null);
     if (!all.length) { svg.innerHTML = ""; return; }
     const hi = Math.ceil(Math.max(...all) * 2) / 2 + .5;
@@ -945,7 +975,7 @@ app: {
     let s = "";
     for (let v = 0; v <= hi + 1e-9; v += hi > 4 ? 1 : .5)
       s += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end">${num(v)}°</text>`;
-    LEADS.forEach((L, i) => s += `<text class="ax" x="${X(i)}" y="${Hh - 8}" text-anchor="middle">${L === 1 ? "1 Tag" : L + " Tage"}</text>`);
+    LEADS.forEach((L, i) => s += `<text class="ax" x="${X(i)}" y="${Hh - 8}" text-anchor="middle">${leadText(L)}</text>`);
     const models = who.filter(w => !w.cons), cons = who.find(w => w.cons);
     const best = models.slice().sort((a, b) => (a.v[0] ?? 99) - (b.v[0] ?? 99))[0];
     const line = (w, cls) => {
@@ -967,16 +997,16 @@ app: {
       const i = Math.max(0, Math.min(LEADS.length - 1, Math.round((x - pad.l) / (W - pad.l - pad.r) * (LEADS.length - 1))));
       $("vlc").setAttribute("x1", X(i)); $("vlc").setAttribute("x2", X(i));
       const vals = who.filter(w => w.v[i] != null).sort((a, b) => a.v[i] - b.v[i]);
-      $("vleadOut").innerHTML = `<b>${LEADS[i] === 1 ? "1 Tag" : LEADS[i] + " Tage"} vorher:</b> ` + vals.map(w => `${esc(w.name)} ${num(w.v[i])}°`).join(" · ");
+      $("vleadOut").innerHTML = `<b>${leadText(LEADS[i])} vorher:</b> ` + vals.map(w => `${esc(w.name)} ${num(w.v[i])}°`).join(" · ");
     };
   }
 
-  // Die letzten 14 Tage: Messung gegen Vorhersage (gewählte Vorlaufzeit)
+  // Messung gegen Vorhersage im gewählten Zeitraum (gewählte Vorlaufzeit)
   function drawSeries() {
     const svg = $("vseries");
     if (!vres || !svg.clientWidth) return;
-    $("vseriesTitle").textContent = `Die letzten 14 Tage: Messung gegen Vorhersage von ${vlead === 1 ? "1 Tag" : vlead + " Tagen"} vorher`;
-    const rows = vres.out[vlead].rows.slice(-14 * 24);
+    const { rows } = statsFor(vlead, vperiod);
+    $("vseriesTitle").textContent = `Messung gegen Vorhersage von ${leadText(vlead)} vorher`;
     if (rows.length < 2) { svg.innerHTML = ""; return; }
     const W = svg.clientWidth, Hh = 240, pad = { l: 34, r: 10, t: 14, b: 28 };
     const vals = rows.flatMap(r => [r.o.t, r.ct, ...r.t]).filter(v => v != null);
@@ -989,11 +1019,12 @@ app: {
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step)
       s += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}°</text>`;
     let lastLabelX = -99;
+    const few = vperiod <= 3;
     rows.forEach(r => {
-      if (r.k.slice(11, 13) !== "00") return;
-      const x = X(r), d = new Date(r.k.slice(0, 10) + "T12:00");
-      s += `<line class="midnight" x1="${x}" x2="${x}" y1="${pad.t}" y2="${Hh - pad.b}"/>`;
-      if (x - lastLabelX > 34 && x < W - 20) { s += `<text class="ax" x="${x + 3}" y="${Hh - 8}">${d.getDate()}.${d.getMonth() + 1}.</text>`; lastLabelX = x; }
+      const h = +r.k.slice(11, 13), x = X(r);
+      if (h === 0) s += `<line class="midnight" x1="${x}" x2="${x}" y1="${pad.t}" y2="${Hh - pad.b}"/>`;
+      const label = few ? (h % 6 === 0 ? (h === 0 ? dm(r.d) : h + " Uhr") : "") : (h === 0 ? dm(r.d) : "");
+      if (label && x - lastLabelX > 40 && x < W - 24) { s += `<text class="ax" x="${x + 3}" y="${Hh - 8}">${label}</text>`; lastLabelX = x; }
     });
     const path = f => {
       let d = "", pen = false;
@@ -1010,8 +1041,8 @@ app: {
       let best = rows[0];
       rows.forEach(r => { if (Math.abs(X(r) - x) < Math.abs(X(best) - x)) best = r; });
       $("vsc").setAttribute("x1", X(best)); $("vsc").setAttribute("x2", X(best));
-      const d = new Date(best.k.slice(0, 10) + "T12:00");
-      $("vseriesOut").innerHTML = `<b>${WD[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}., ${+best.k.slice(11, 13)} Uhr:</b> gemessen ${best.o.t == null ? "–" : num(best.o.t) + "°"}` +
+      const d = new Date(best.d + "T12:00");
+      $("vseriesOut").innerHTML = `<b>${WD[d.getDay()]}, ${dm(best.d)}, ${+best.k.slice(11, 13)} Uhr:</b> gemessen ${best.o.t == null ? "–" : num(best.o.t) + "°"}` +
         (best.ct != null ? ` · gemeinsam ${num(best.ct)}°` : "") + " · " + MODELS.map((m, mi) => best.t[mi] == null ? "" : `${m.name} ${num(best.t[mi])}°`).filter(Boolean).join(" · ");
     };
   }
@@ -1022,6 +1053,12 @@ app: {
     const b = e.target.closest("button[data-lead]");
     if (!b) return;
     vlead = +b.dataset.lead; save("wetter-vorlauf", vlead);
+    renderCheck();
+  });
+  $("periodBox").addEventListener("click", e => {
+    const b = e.target.closest("button[data-period]");
+    if (!b) return;
+    vperiod = +b.dataset.period; save("wetter-zeitraum", vperiod);
     renderCheck();
   });
 

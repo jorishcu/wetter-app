@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="wrap">
@@ -127,15 +127,24 @@
 
   <!-- ===== Check: Wie genau waren die Modelle? ===== -->
   <section class="view" id="view-check" data-view="check" hidden>
-    <div class="headrow">
-      <h2>Wie genau waren die Modelle?</h2>
-      <div class="seg" id="leadBox" role="group" aria-label="Wie lange vorher">
-        <button type="button" data-lead="1">1 Tag</button>
-        <button type="button" data-lead="2">2</button>
-        <button type="button" data-lead="3">3</button>
-        <button type="button" data-lead="5">5</button>
-        <button type="button" data-lead="7">7 Tage</button>
-      </div>
+    <h2 class="vh">Wie genau waren die Modelle?</h2>
+    <div class="vctl">
+      <div><span class="lab">Vorhersage von … vorher</span>
+        <div class="seg" id="leadBox" role="group" aria-label="Vorhersage von wie vielen Tagen vorher">
+          <button type="button" data-lead="1">1 Tag</button>
+          <button type="button" data-lead="2">2</button>
+          <button type="button" data-lead="3">3</button>
+          <button type="button" data-lead="5">5</button>
+          <button type="button" data-lead="7">7 Tage</button>
+        </div></div>
+      <div><span class="lab">Geprüfter Zeitraum: die letzten …</span>
+        <div class="seg" id="periodBox" role="group" aria-label="Geprüfter Zeitraum">
+          <button type="button" data-period="1">1 Tag</button>
+          <button type="button" data-period="3">3</button>
+          <button type="button" data-period="7">7</button>
+          <button type="button" data-period="14">14</button>
+          <button type="button" data-period="30">30 Tage</button>
+        </div></div>
     </div>
     <p class="verdict" id="vintro">Lädt die alten Vorhersagen und die Messwerte …</p>
 
@@ -200,6 +209,6 @@
   </div>
   <div id="dlgBody"></div>
 </dialog>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
