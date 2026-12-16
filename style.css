@@ -341,3 +341,11 @@ dialog::backdrop { background: rgba(8, 20, 40, .55); }
 .view.in-l { animation: slidein-l .25s ease-out; }
 @keyframes slidein-r { from { transform: translateX(40px); opacity: 0; } }
 @keyframes slidein-l { from { transform: translateX(-40px); opacity: 0; } }
+
+/* UV-Index */
+.uv { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 12px; font-weight: 700; line-height: 1.5; white-space: nowrap;
+  background: var(--uv); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); vertical-align: 1px; }
+.meta .uv { font-size: 13px; }
+.h .uv { margin-top: 4px; font-size: 11px; }
+.duv, .ruv { display: block; margin-top: 3px; }
+.ruv { margin-top: 6px; }

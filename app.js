@@ -194,6 +194,30 @@ app: {
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,sunshine_duration"
   }));
 
+  // UV-Index: nur wenige Modelle rechnen ihn, daher Open-Meteos automatische Auswahl
+  const getUV = c => getJSON(API + "?" + new URLSearchParams({
+    latitude: c.lat, longitude: c.lon, timezone: "auto", forecast_days: DAYS_MAX,
+    current: "uv_index", hourly: "uv_index", daily: "uv_index_max"
+  }));
+  function mergeUV(data, uv) {
+    if (!uv) return;
+    const hu = new Map((uv.hourly?.time || []).map((t, i) => [t, uv.hourly.uv_index[i]]));
+    const du = new Map((uv.daily?.time || []).map((t, i) => [t, uv.daily.uv_index_max[i]]));
+    data.hours.forEach(h => { if (h) h.uv = hu.get(h.t) ?? null; });
+    data.days.forEach(d => { d.uv = du.get(d.key) ?? null; });
+    data.uvNow = uv.current?.uv_index ?? null;
+  }
+  // Stufen wie beim Bundesamt für Strahlenschutz / WHO
+  function uvLevel(v) {
+    const u = Math.round(v);
+    return u <= 2 ? { t: "niedrig", c: "#3fa34d", tip: "Kein Sonnenschutz nötig." }
+      : u <= 5 ? { t: "mäßig", c: "#e6b800", tip: "Mittags Sonnenschutz empfohlen: Sonnencreme, Sonnenbrille." }
+      : u <= 7 ? { t: "hoch", c: "#f08a24", tip: "Sonnenschutz nötig: Sonnencreme, Hut, mittags Schatten suchen." }
+      : u <= 10 ? { t: "sehr hoch", c: "#d7301f", tip: "Mittags möglichst drinnen oder im Schatten bleiben." }
+      : { t: "extrem", c: "#8e3fb0", tip: "Mittags nicht in die Sonne – Haut verbrennt in wenigen Minuten." };
+  }
+  const uvBadge = (v, long) => v == null ? "" : `<span class="uv" style="--uv:${uvLevel(v).c}">UV ${Math.round(v)}${long ? " · " + uvLevel(v).t : ""}</span>`;
+
   const getEnsemble = c => getJSON(ENS + "?" + new URLSearchParams({
     latitude: c.lat, longitude: c.lon, timezone: "auto", forecast_days: DAYS_MAX,
     models: ENS_MODELS.map(m => m.id).join(","),
@@ -390,6 +414,7 @@ app: {
       `Einigkeit ${a.t} <span class="dots">${dots(a.n)}</span>`,
       d0.ens ? `Regen heute ${d0.ens.prob} %` : `Regen: ${d0.wet}/${d0.n} Modelle`,
       now.wind_speed_10m != null ? `Wind ${r(now.wind_speed_10m)} km/h` : "",
+      data.uvNow != null ? `UV-Index ${uvBadge(data.uvNow, true)}` : "",
       now.relative_humidity_2m != null ? `Luftfeuchte ${r(now.relative_humidity_2m)} %` : ""
     ].filter(Boolean).map(s => `<span>${s}</span>`).join("");
     const DROP = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8.1 6 11a6 6 0 0 1-12 0c0-2.9 2.5-6.4 6-11z"/></svg>`;
@@ -403,7 +428,7 @@ app: {
         `<span class="rbar" style="background:${tgrad(d.lo, d.hi)}"></span>` +
         `<span class="rr${(prob ?? (mm >= 0.1 ? 50 : 0)) >= 50 ? " wet" : ""}">${DROP}<b>${prob != null ? prob + " %" : d.wet + "/" + d.n}</b></span>` +
         `<small>${mm >= 0.1 ? "etwa " + num(mm) + " mm" : "trocken"}</small>` +
-        `<span class="rx">${sunH != null ? `<span>${SUN}${num(sunH, 0)} Std.</span>` : ""}${d.wind != null ? `<span>${WIND}${r(d.wind)} km/h</span>` : ""}</span></button>`;
+        `<span class="rx">${sunH != null ? `<span>${SUN}${num(sunH, 0)} Std.</span>` : ""}${d.wind != null ? `<span>${WIND}${r(d.wind)} km/h</span>` : ""}</span>${d.uv != null ? `<span class="ruv">${uvBadge(d.uv, true)}</span>` : ""}</button>`;
     }).join("");
   }
 
@@ -413,7 +438,7 @@ app: {
       const rain = x.prob != null ? (x.prob >= 10 ? `<span class="p" title="Regenwahrscheinlichkeit aus ${x.runs} Ensemble-Läufen">${x.prob} %</span>` : "")
         : x.wet ? `<span class="p" title="${x.wet} von ${x.n} Modellen sagen Regen">${x.wet}/${x.n} Regen</span>` : "";
       return `<div class="h"><small>${j ? +x.t.slice(11, 13) + " Uhr" : "Jetzt"}</small>${icon(x.k, x.night)}<b>${r(x.temp)}°</b>` +
-        `<span class="sp" title="Spanne der Modelle">${r(x.min)}–${r(x.max)}°</span>${rain}</div>`;
+        `<span class="sp" title="Spanne der Modelle">${r(x.min)}–${r(x.max)}°</span>${rain}${x.uv != null && x.uv >= 0.5 ? uvBadge(x.uv) : ""}</div>`;
     }).join("");
   }
 
@@ -429,7 +454,7 @@ app: {
       const rain = d.ens ? (d.ens.prob >= 20 ? `<span class="rain">${d.ens.prob} % Regen</span>` : "")
         : d.wet ? `<span class="rain">${d.wet}/${d.n} Regen</span>` : "";
       return `<button type="button" class="d${i >= 7 ? " far" : ""}" data-day="${i}" aria-pressed="${i === sel}">` +
-        `<span class="dn">${dayShort(d, i)}<span class="ag">Einigkeit ${d.agree.t}</span>${rain}</span>` +
+        `<span class="dn">${dayShort(d, i)}<span class="ag">Einigkeit ${d.agree.t}</span>${rain}${d.uv != null && d.uv >= 3 ? `<span class="duv">${uvBadge(d.uv, true)}</span>` : ""}</span>` +
         `${icon(d.k, false)}<span class="lo">${r(d.lo)}°</span>` +
         `<span class="track"><i class="band" style="left:${P(lowAll[i])}%;right:${100 - P(highAll[i])}%"></i>` +
         `<i class="core" style="left:${P(d.lo)}%;right:${100 - P(d.hi)}%;background:${tgrad(d.lo, d.hi)}"></i></span>` +
@@ -461,7 +486,7 @@ app: {
       `<span></span><span class="lo">${r(d.ens.lo50)}°</span><span class="track"><i class="band" style="left:${P(d.ens.lo10)}%;right:${100 - P(d.ens.hi90)}%"></i><i class="core" style="left:${P(d.ens.lo50)}%;right:${100 - P(d.ens.hi50)}%;background:${tgrad(d.ens.lo50, d.ens.hi50)}"></i></span>` +
       `<span class="hi">${r(d.ens.hi50)}°</span><span class="mm">${d.ens.prob} %</span></div>`;
     $("models").innerHTML = html;
-    $("verdict").innerHTML = verdict(d);
+    $("verdict").innerHTML = verdict(d) + (d.uv != null ? ` UV-Index bis ${uvBadge(d.uv, true)} – ${uvLevel(d.uv).tip}` : "");
   }
 
   // ---------- Kurven (Temperatur oder Regen), 48 Stunden ----------
@@ -616,10 +641,12 @@ app: {
     if (radar.map) radar.place();
     if (view === "check") loadCheck(c);
     try {
+      const uvP = getUV(c).catch(() => null); // läuft parallel
       const raw = await getModels(c);
       if (ticket !== busy) return; // inzwischen wurde eine andere Stadt gewählt
       city = c;
       data = combine(raw, c);
+      mergeUV(data, await uvP);
       renderAll();
       lastLoad = Date.now(); loading = false; failed = false; updBar();
       const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
