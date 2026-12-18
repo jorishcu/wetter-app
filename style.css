@@ -565,19 +565,3 @@ body { padding-bottom: calc(var(--navh) + 36px + env(safe-area-inset-bottom, 0px
 #vintro .short { display: none; color: var(--soft); font-size: calc(14px * var(--fs)); }
 :root[data-tips=off] #vintro .long { display: none; }
 :root[data-tips=off] #vintro .short { display: inline; }
-
-/* Selbstlernend */
-.learncard { margin-bottom: 12px; }
-.learncard .headrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.learncard .headrow h3 { margin: 0; }
-.learncard .seg button { min-height: 34px; }
-.ltabwrap { overflow-x: auto; }
-.ltab { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); margin: 2px 0 10px; }
-.ltab th { text-align: left; font-weight: 600; color: var(--soft); font-size: calc(12px * var(--fs)); padding: 4px 8px 6px 0; vertical-align: bottom; }
-.ltab td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); white-space: nowrap; }
-.ltab td:first-child { font-weight: 600; }
-.ltab td.nd { color: var(--soft); font-style: italic; }
-.ltab .lw { display: inline-block; width: 30px; height: 8px; border-radius: 4px; margin-right: 6px; vertical-align: 1px;
-  background: linear-gradient(90deg, var(--blue) var(--w), var(--line) var(--w)); }
-#vseries .lrn { fill: none; stroke: #1fa463; stroke-width: 2.5; stroke-dasharray: 6 4; stroke-linejoin: round; }
-.key .kl { background: repeating-linear-gradient(90deg, #1fa463 0 6px, transparent 6px 9px); }

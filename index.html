@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Outfit:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="design.js?v=4"></script>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <canvas id="skyfx" class="skyfx" aria-hidden="true"></canvas>
@@ -184,15 +184,6 @@
     </div>
     <p class="verdict" id="vintro">Lädt die alten Vorhersagen und die Messwerte …</p>
 
-    <section class="vcard learncard">
-      <div class="headrow"><h3>Selbstlernend</h3>
-        <div class="seg" id="learnBox" role="group" aria-label="Selbstlernende Gewichte">
-          <button type="button" data-learn="on">An</button><button type="button" data-learn="off">Aus</button>
-        </div></div>
-      <p class="hint">Jeden Tag schaut die App nach, welches Modell hier zuletzt richtig lag, und gewichtet danach. In den Ranglisten unten zeigt <b>„Gelernt“</b>, wie gut das geklappt hätte – jeder Tag nur mit dem, was die App vorher wissen konnte.</p>
-      <div id="vlearn"></div>
-    </section>
-
     <div class="vgrid">
       <section class="vcard">
         <h3>Temperatur: mittlerer Fehler</h3>
@@ -227,7 +218,7 @@
     <h2 id="vseriesTitle">Vorhersage gegen Messung</h2>
     <div class="chartbox">
       <svg id="vseries" role="img" aria-label="Gemessene Temperatur und Vorhersagen der letzten 14 Tage"></svg>
-      <p class="keys"><span class="key"><i class="ko"></i>gemessen</span> <span class="key"><i class="kc"></i>gemeinsam</span> <span class="key"><i class="kl"></i>gelernt</span> <span class="key"><i class="km"></i>Modelle</span></p>
+      <p class="keys"><span class="key"><i class="ko"></i>gemessen</span> <span class="key"><i class="kc"></i>gemeinsam</span> <span class="key"><i class="km"></i>Modelle</span></p>
       <p class="readout" id="vseriesOut">Fahr über die Kurve, um die Werte zu sehen.</p>
     </div>
     <p class="hint">Messwerte: Wetterstationen des Deutschen Wetterdienstes über Bright Sky. Alte Vorhersagen: Open-Meteo. Eine Station misst an einem Punkt, ein Modell rechnet für ein Gebiet von einigen Kilometern – kleine Abweichungen sind deshalb ganz normal.</p>
@@ -300,7 +291,7 @@
   <div id="dlgBody"></div>
 </dialog>
 <script src="sky.js?v=1"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>
